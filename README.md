@@ -624,8 +624,11 @@ public pages give no permission to do so, and the agreement has not been
 read yet. They stay on the maintainer's machine, and the repository
 records where they came from, the archive's checksum and the list of run
 files used. The qrels are fetched by script from NIST and checked against
-a recorded checksum. The number of ad hoc runs (129 in the paper) and the
-archive's size are checked once access is granted. [To be filled.]
+a recorded checksum. Results built on the runs cite the TREC-8
+proceedings, as the guidelines ask of any publication [verified: read,
+trec.nist.gov/results.html]. The number of ad hoc runs (129 in the
+paper) and the archive's size are checked once access is granted. [To be
+filled.]
 
 ## 9. Open questions
 
