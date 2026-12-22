@@ -543,11 +543,11 @@ the maintainer and before the runs that produce results. [To be filled.]
 The claims, each judged in every cell that is run:
 
 1. **Figure 1, calibration.** The FWER of the randomized Tukey HSD is 0.05
-   within two Monte Carlo errors. The paper says it is the only adjusted
+   within three Monte Carlo errors. The paper says it is the only adjusted
    procedure that matches the expected error rate [verified: read].
 2. **Figure 1, the others.** At 10 topics, Bonferroni and Holm on the
-   t-test have a FWER below 0.05 by more than two Monte Carlo errors, and
-   ANOVA with Tukey is above 0.05 by more than two at 50 topics with the
+   t-test have a FWER below 0.05 by more than three Monte Carlo errors, and
+   ANOVA with Tukey is above 0.05 by more than three at 50 topics with the
    smallest number of systems the paper ran, 3 [verified: the text says
    "very high" error "when the number of systems is small"; the size is by
    eye].
@@ -561,8 +561,15 @@ The claims, each judged in every cell that is run:
    the randomized Tukey HSD stays below 0.1 at every effect step run. The
    text says the test "has virtually no power" with 10 and 45 hypotheses.
 5. **Figure 2, topics.** Complete power of the randomized Tukey HSD at the
-   largest effect step is higher at 50 topics than at 10, in each of the
-   three system counts.
+   largest effect step is higher at 50 topics than at 10, at 3 systems. At
+   5 and 10 systems claim 4 puts both values near zero, where their order
+   is decided by chance.
+
+The margin is three Monte Carlo errors because each claim is judged in
+several cells. A rate that is exactly right falls outside two errors with
+probability 0.046, and in at least one of the 9 cells of Figure 1 with
+probability `1 - (1 - 0.046)^9 = 0.34`; outside three errors, 0.0027 and
+0.024 [reasoned: normal approximation to the binomial].
 
 The verdict is one of three, written in the decision log with the cells it
 covers:
