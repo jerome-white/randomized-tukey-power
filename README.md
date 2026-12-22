@@ -378,11 +378,10 @@ of them has been shown to change the ranking.
 8. **Equally spaced systems.** In the authors' code, system `i` of `m` has
    the weights of its relevance curve scaled by the factor `1 + i * es`,
    where `es` is the effect size, so the effect size on Figure 2's axis is
-   the step between
-   adjacent systems and the extremes are `m - 1` steps apart [verified:
-   read in the code; not run]. The steps are equal in that scale, not in
-   average precision, and the gap a step makes differs between topics
-   ([the authors' model](docs/authors-model.md)). Complete
+   the step between adjacent systems and the extremes are `m - 1` steps
+   apart [verified: read in the code; not run]. The steps are equal in
+   that scale, not in average precision, and the gap a step makes differs
+   between topics ([the authors' model](docs/authors-model.md)). Complete
    power asks for every adjacent pair, the smallest difference in the
    design. Section 4, item 6, says why this layout may be hard for the
    randomized Tukey HSD in particular.
