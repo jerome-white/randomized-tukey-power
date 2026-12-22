@@ -519,10 +519,13 @@ that decides it, and not a match of curves.
 
 What the paper's figures average over [verified: arXiv v1, section 4]. Each
 bar of Figure 1 is the mean of 129,000 simulations, 1,000 for each of the
-129 TREC-8 runs. Figure 2 also uses 1,000 simulations per run, but the
-text does not say that its curves are averaged over the 129 runs
-[unverified]. Both use average precision, alpha 0.05, 3, 5 or 10 systems,
-and 10, 30 or 50 topics.
+129 TREC-8 runs. Figure 2 also uses 1,000 simulations per run. The text
+does not say that its curves are averaged over the runs, but the code does
+it: the experiment loops over every run file in the directory it is given,
+and the plotting script averages the per-run rates over all files found
+[verified: read, `ExperimentCompareTests.java` and
+`plot-simulation-power.py` at `e6bcc5c`]. Both use average precision,
+alpha 0.05, 3, 5 or 10 systems, and 10, 30 or 50 topics.
 
 What the reduced run keeps and what it reduces. It keeps the scenarios,
 the statistics, alpha, the metric and the 100,000 permutations, because the
