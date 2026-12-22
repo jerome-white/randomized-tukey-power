@@ -587,6 +587,46 @@ covers:
 A partly replicated or not replicated verdict is a result about the
 published code or about this setup, and each leads to its own issue.
 
+### The replication data
+
+The authors' code reads two inputs: a directory of TREC run files (`-r`)
+and one qrels file (`-q`) [verified: read, `Main.java` and
+`TRECParser.java` at `e6bcc5c`].
+
+- **Run files.** One file per submitted run, one line per retrieved
+  document. The parser reads the topic from the first column and the
+  document from the third, and takes the ranking from the order of the
+  lines; the rank and score columns are not read. For every run and topic
+  it fits a logistic curve of relevance against rank, and the simulated
+  systems are drawn from that curve [verified: read,
+  `ProbabilityModel.java`]. So the input is the raw rankings, and the code
+  computes average precision itself. The plotting scripts only pick up
+  result files of runs whose names start with `input` [verified: read].
+- **Qrels.** The TREC-8 ad hoc relevance judgments, one line per judged
+  document (topic, iteration, document, relevance 0 or 1) [verified:
+  read, NIST's qrels page]. The parser reads the first, third and fourth
+  columns [verified: read].
+
+Where they come from [verified: read, trec.nist.gov, 2026-12-23]:
+
+- The qrels are public:
+  `https://trec.nist.gov/data/qrels_eng/qrels.trec8.adhoc.parts1-5.tar.gz`,
+  325,935 bytes, last modified 2000-02-16. The page states no terms of
+  use.
+- The runs are in NIST's password-protected results area. Access is
+  requested from the TREC Program Manager, and before access is granted
+  the requester signs an agreement on "the limited uses for which the data
+  can be used". The TREC program committee's guidelines on the
+  dissemination and publication of results apply to anyone given access.
+
+How they are kept. The runs are not committed and not redistributed: the
+public pages give no permission to do so, and the agreement has not been
+read yet. They stay on the maintainer's machine, and the repository
+records where they came from, the archive's checksum and the list of run
+files used. The qrels are fetched by script from NIST and checked against
+a recorded checksum. The number of ad hoc runs (129 in the paper) and the
+archive's size are checked once access is granted. [To be filled.]
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
@@ -599,10 +639,9 @@ published code or about this setup, and each leads to its own issue.
 - Does a step-down variant recover power? Which form is valid for
   permutation tests in this design?
 - Does studentizing help, and when?
-- Which data should the replication use? The published simulations were
-  built from TREC-8 runs, which the authors' repository does not contain
-  (its README says to obtain them); whether the runs and qrels can be
-  obtained and used is unchecked.
+- Will NIST grant access to the TREC-8 runs, and what does its agreement
+  allow? The qrels are public; the runs need a signed agreement (section
+  8, "The replication data").
 - Does the spread between systems inflate the shuffle null (section 4,
   item 6), and does the test recover power when systems are clustered or
   unevenly spaced?
@@ -620,6 +659,7 @@ published code or about this setup, and each leads to its own issue.
 | 2026-11-13 | Name the paper's limits specifically; avoid "fair".           |
 | 2026-11-13 | Cross the statistic with the correction in the comparison.    |
 | 2026-11-14 | Use the authors' Java code as the replication baseline (#7).  |
+| 2026-12-23 | Keep the TREC-8 runs out of the repository (#17).             |
 
 ## 11. Glossary
 
