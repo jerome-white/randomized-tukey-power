@@ -15,27 +15,45 @@
 
 set -eu
 
-out=results/crosscheck
-permutations=2000000
-julia="${JULIA:-julia}"
+ROOT=`git rev-parse --show-toplevel`
+export JULIA_PROJECT=$ROOT
+
+_out=$ROOT/results/crosscheck/`date +%Y%m%d-%H%M%S`
+_permutations=2000000
+_stderr_margin=3
+
+mkdir --parents $_out
+docker build --quiet --tag otero $ROOT/docker/otero > /dev/null
+cat <<EOF > $_out/log
+date: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+commit: $(git describe --always --dirty --abbrev=40)
+permutations: $_permutations
+image: $(docker image inspect otero --format '{{.Id}}')
+julia: $(julia --version)
+java: $(docker run --rm otero java -version 2>&1 | head -n 1)
+EOF
+
+pvalues_julia=$_out/julia.csv
+julia $ROOT/scripts/crosscheck/matrix.jl \
+      --trials $_permutations \
+      --matrix-csv $_out/matrix.csv \
+      > $pvalues_julia \
+      2>> $_out/log
+
 jar=/opt/otero/target/ecir25-1.0-jar-with-dependencies.jar
+pvalues_java=$_out/java.csv
+docker run \
+       --rm \
+       --volume $_out:/data otero \
+       java -cp /opt/crosscheck:$jar CrossCheck /data/matrix.csv \
+       $_permutations \
+       > $pvalues_java \
+       2>> $_out/log
 
-mkdir -p "$out"
-docker build -q -t otero docker/otero > /dev/null
-{
-    echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    echo "commit: $(git describe --always --dirty --abbrev=40)"
-    echo "permutations: $permutations"
-    echo "image: $(docker image inspect otero --format '{{.Id}}')"
-    echo "julia: $("$julia" --version)"
-    echo "java: $(docker run --rm otero java -version 2>&1 | head -n 1)"
-} > "$out/run.txt"
-
-"$julia" --project=. scripts/crosscheck/matrix.jl "$out" "$permutations" \
-    2>> "$out/run.txt"
-docker run --rm -v "$(cd "$out" && pwd):/data" otero \
-    java -cp "/opt/crosscheck:$jar" CrossCheck /data/matrix.csv \
-    "$permutations" > "$out/pvalues-java.csv" 2>> "$out/run.txt"
-"$julia" --project=. scripts/crosscheck/compare.jl "$out" "$permutations" \
-    > "$out/verdict.txt"
-cat "$out/verdict.txt"
+julia $ROOT/scripts/crosscheck/compare.jl \
+      --pvalues-julia $pvalues_julia \
+      --pvalues-java $pvalues_java \
+      --permutations $_permutations \
+      --margin $_stderr_margin \
+      > $_out/comparison.csv \
+      2>> $_out/log
