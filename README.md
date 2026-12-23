@@ -376,9 +376,12 @@ of them has been shown to change the ranking.
    concern: the Monte Carlo error of a p-value near 0.05 at 100,000
    permutations is about 0.0007. [reasoned: arithmetic.]
 8. **Equally spaced systems.** In the authors' code, system `i` of `m` has
-   its score model shifted by `i` times the effect size, so the effect size
-   on Figure 2's axis is the step between adjacent systems and the extremes
-   are `m - 1` steps apart [verified: read in the code; not run]. Complete
+   the weights of its relevance curve scaled by the factor `1 + i * es`,
+   where `es` is the effect size, so the effect size on Figure 2's axis is
+   the step between adjacent systems and the extremes are `m - 1` steps
+   apart [verified: read in the code; not run]. The steps are equal in
+   that scale, not in average precision, and the gap a step makes differs
+   between topics ([the authors' model](docs/authors-model.md)). Complete
    power asks for every adjacent pair, the smallest difference in the
    design. Section 4, item 6, says why this layout may be hard for the
    randomized Tukey HSD in particular.
@@ -460,7 +463,9 @@ Two items come from reading the authors' code (section 12):
   p-values should agree within Monte Carlo error.
 - Part of family B is the authors' equally spaced systems as one
   scenario, next to clustered and unevenly spaced systems, to test section
-  4, item 6.
+  4, item 6. Their model is written down in
+  [docs/authors-model.md](docs/authors-model.md), with what our generator
+  needs in order to include it.
 
 Issue numbers will be linked here once the issues exist.
 
