@@ -618,22 +618,39 @@ Where they come from [verified: read, trec.nist.gov, 2026-12-23]:
   `https://trec.nist.gov/data/qrels_eng/qrels.trec8.adhoc.parts1-5.tar.gz`,
   325,935 bytes, last modified 2000-02-16. The page states no terms of
   use.
-- The runs are in NIST's password-protected results area. Access is
-  requested from the TREC Program Manager, and before access is granted
-  the requester signs an agreement on "the limited uses for which the data
-  can be used". The TREC program committee's guidelines on the
-  dissemination and publication of results apply to anyone given access.
+- The runs are in NIST's password-protected results area, one gzipped
+  file per run. Access is requested from the TREC Program Manager, and
+  before access is granted the requester signs TREC's "Agreement
+  Concerning Dissemination of TREC Results" [verified: read, the agreement
+  as signed by the maintainer, 2026-12-23]. NIST then gives a login. The
+  folder is not listed, so the 129 files are named in
+  `data/trec8/run-urls.txt`, the links on the public page
+  https://pages.nist.gov/trec-browser/trec8/adhoc/runs/ as of 2026-12-23.
+
+What the agreement asks of this project [verified: read, the agreement].
+It governs how TREC results are reported, not how the data is used:
+
+- A publication states the limits of the testing conditions and the
+  experimental nature of the tasks, data and evaluation, and references
+  the full TREC-8 proceedings (guideline 1). References to TREC on a web
+  site link to the TREC web site (guideline 5).
+- Comparisons between systems may not be made with other named teams for
+  individual tests, and are made only with accepted significance tests,
+  whose results are given (guideline 6). The simulations draw systems from
+  the runs but do not compare the teams; whether per-run output may name
+  the runs is decided before any is committed.
+- A copy of any publication that quotes or refers to TREC results goes to
+  the TREC program chair (guideline 7).
 
 How they are kept. The runs are not committed and not redistributed: the
-public pages give no permission to do so, and the agreement has not been
-read yet. They stay on the maintainer's machine, and the repository
-records where they came from, the archive's checksum and the list of run
-files used. The qrels are fetched by script from NIST and checked against
-a recorded checksum. Results built on the runs cite the TREC-8
-proceedings, as the guidelines ask of any publication [verified: read,
-trec.nist.gov/results.html]. The number of ad hoc runs (129 in the
-paper) and the archive's size are checked once access is granted. [To be
-filled.]
+agreement gives no permission to do so. They stay on the maintainer's
+machine. The repository holds the scripts that fetch and check them
+(`scripts/trec8/`), the list of files, and what the check records:
+`data/trec8/runs.sha256`, each file's SHA-256, and `data/trec8/runs.csv`,
+each run's line and topic counts. The qrels are fetched by
+`scripts/trec8/fetch-qrels.sh` and checked against
+`data/trec8/qrels.sha256`. The counts the replication relies on are
+written here from those files. [To be filled.]
 
 ## 9. Open questions
 
@@ -647,9 +664,8 @@ filled.]
 - Does a step-down variant recover power? Which form is valid for
   permutation tests in this design?
 - Does studentizing help, and when?
-- Will NIST grant access to the TREC-8 runs, and what does its agreement
-  allow? The qrels are public; the runs need a signed agreement (section
-  8, "The replication data").
+- May per-run simulation output name the TREC-8 runs, given guideline 6
+  of TREC's agreement (section 8, "The replication data")?
 - Does the spread between systems inflate the shuffle null (section 4,
   item 6), and does the test recover power when systems are clustered or
   unevenly spaced?
