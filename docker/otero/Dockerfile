@@ -12,7 +12,9 @@
 # /opt/otero/target/ecir25-1.0-jar-with-dependencies.jar, and the cross-check
 # driver of issue #19 compiled against it in /opt/crosscheck.
 
-FROM maven:3.9.9-eclipse-temurin-21
+# Pinned by digest, so the base does not move under the tag (a digest does
+# not fit in 80 columns).
+FROM maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f53731bec53fb2e651aca79e4b10211e
 
 ARG COMMIT=e6bcc5c0f95372876590707ba36fe2aa70c1472e
 
