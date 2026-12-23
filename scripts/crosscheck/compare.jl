@@ -111,7 +111,7 @@ function compare_pvalues(
     julia_map::Dict{Set{String},Float64},
     java_entries::Vector{Tuple{String,String,Float64}},
     permutations::Int,
-    margin::Int = 3,
+    margin::Int,
 )
     if length(java_entries) != length(julia_map)
         throw(ErrorException("the two files have different pairs"))
