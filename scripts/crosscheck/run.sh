@@ -29,6 +29,8 @@ _out=$ROOT/results/crosscheck/`date +%Y%m%d-%H%M%S`
 _permutations=2000000
 _stderr_margin=3
 
+echo "[ `date` ] $_out" >&2
+
 mkdir --parents $_out
 docker build --quiet --tag otero $ROOT/docker/otero > /dev/null
 cat <<EOF > $_out/log
