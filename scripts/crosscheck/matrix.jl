@@ -2,18 +2,18 @@
 # (issue #19), step 1 of 3: write the score matrix and the library's
 # p-values on it.
 #
-#     julia --project=. scripts/crosscheck/matrix.jl results/crosscheck
+#     julia --project=. scripts/crosscheck/matrix.jl OUTPUT PERMUTATIONS
 #
 # Writes `matrix.csv` (topics in rows, systems in columns, one header line of
 # system names) and `pvalues-julia.csv` (one line per pair of systems) to the
-# directory given.
+# directory OUTPUT, the p-values from PERMUTATIONS trials. The matrix and the
+# p-values are determined by the seeds below.
 
 using Random
 using RandomizedTukeyHSD
 
-function main(output)
+function main(output, trials)
     seed = 19
-    trials = 100_000
     topics = 50
     offsets = [0.0, 0.01, 0.02, 0.04, 0.08]
     systems = ["s$i" for i in eachindex(offsets)]
@@ -48,7 +48,7 @@ function main(output)
     return nothing
 end
 
-if length(ARGS) != 1
-    throw(ArgumentError("usage: matrix.jl OUTPUT_DIRECTORY"))
+if length(ARGS) != 2
+    throw(ArgumentError("usage: matrix.jl OUTPUT PERMUTATIONS"))
 end
-main(ARGS[1])
+main(ARGS[1], parse(Int, ARGS[2]))
