@@ -1,17 +1,24 @@
 #!/bin/sh
 # Cross-check of the authors' randomized Tukey HSD against the library
-# (issue #19): all three steps, from the repository's root.
+# (issue #19): all three steps, from anywhere in the repository.
 #
 #     sh scripts/crosscheck/run.sh
 #
-# Builds the image of the authors' code, writes the matrix and the
-# library's p-values, runs the authors' test on the same matrix, and
-# compares. Output goes to results/crosscheck: the matrix, both sets of
-# p-values, comparison.csv, verdict.txt, and run.txt recording what produced
-# them. The authors' code is unseeded, so a rerun gives different
-# p-values on their side; the committed output is the record of the run.
+# Needs julia on the PATH and Docker. Builds the image of the authors' code,
+# writes the matrix and the library's p-values, runs the authors' test on
+# the same matrix, and compares. Each run writes a new folder,
+# results/crosscheck/YYYYMMDD-HHMMSS, holding:
 #
-# Set JULIA to the julia executable if it is not on the PATH.
+#     log             date, commit, permutations, image, Julia and Java
+#                     versions, both timings and the verdict
+#     matrix.csv      the score matrix
+#     julia.csv       the library's p-values
+#     java.csv        the authors' p-values
+#     comparison.csv  the comparison, one line per pair
+#
+# The permutation count and the agreement margin are set once, below. The
+# authors' code is unseeded, so a rerun gives different p-values on their
+# side; the committed folder is the record of the run.
 
 set -eu
 

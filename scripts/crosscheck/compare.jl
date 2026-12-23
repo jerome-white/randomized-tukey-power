@@ -1,16 +1,19 @@
 # Cross-check of the authors' randomized Tukey HSD against the library
 # (issue #19), step 3 of 3: compare the two sets of p-values.
 #
-#     julia --project=. scripts/crosscheck/compare.jl DIRECTORY PERMUTATIONS
+#     julia --project=. scripts/crosscheck/compare.jl \
+#         --pvalues-julia PATH --pvalues-java PATH --permutations B \
+#         --margin M
 #
-# Reads `pvalues-julia.csv` and `pvalues-java.csv` from the directory given,
-# writes `comparison.csv` there and prints the verdict. The rule, fixed on
-# the issue before the run: with p the mean of the two p-values and B the
-# number of permutations, the standard error of their difference is
-# sqrt(2 p (1 - p) / B); they agree if every pair is within three standard
-# errors, and a pair whose p-values are both 0 agrees. The column `count`,
-# min(p, 1 - p) B, says how many permutations the rarer outcome rests on;
-# the normal approximation behind the rule needs it in the hundreds.
+# Reads the two p-value files (system1, system2, pvalue), prints the
+# comparison as CSV, one line per pair, and logs the verdict to standard
+# error. The rule, fixed on the issue before the run: with p the mean of
+# the two p-values and B the number of permutations, the standard error of
+# their difference is sqrt(2 p (1 - p) / B); they agree if every pair is
+# within M standard errors (run.sh sets 3), and a pair whose p-values are
+# both 0 agrees. The column `count`, min(p, 1 - p) B, says how many
+# permutations the rarer outcome rests on; the normal approximation behind
+# the rule needs it in the hundreds.
 
 using ArgParse
 using CSV

@@ -2,12 +2,15 @@
 # (issue #19), step 1 of 3: write the score matrix and the library's
 # p-values on it.
 #
-#     julia --project=. scripts/crosscheck/matrix.jl OUTPUT PERMUTATIONS
+#     julia --project=. scripts/crosscheck/matrix.jl --trials N \
+#         [--seed S] [--topics T] [--matrix-csv PATH]
 #
-# Writes `matrix.csv` (topics in rows, systems in columns, one header line of
-# system names) and `pvalues-julia.csv` (one line per pair of systems) to the
-# directory OUTPUT, the p-values from PERMUTATIONS trials. The matrix and the
-# p-values are determined by the seeds below.
+# Generates a score matrix of T topics (default 50) and five systems from
+# seed S (default 19), and writes it to PATH if given (topics in rows,
+# systems in columns, one header line of system names). Prints the
+# library's p-value for every pair of systems as CSV (system1, system2,
+# pvalue), from N trials with seed S + 1, and logs the time taken to
+# standard error. The matrix and the p-values are determined by S.
 
 using ArgParse
 using CSV
