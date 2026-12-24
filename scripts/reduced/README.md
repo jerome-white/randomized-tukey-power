@@ -1,7 +1,7 @@
 # Reduced simulation run
 
 ```bash
-./run.sh -r RUNS -q QRELS -l LIST
+./run.sh -r RUNS -q QRELS [-l LIST]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -16,7 +16,9 @@ run from anywhere inside the repository.
 - QRELS (`-q`) is the qrels file written by
   [../trec8/fetch-qrels.sh](../trec8/fetch-qrels.sh).
 - LIST (`-l`) is a file naming the run files to use (`input.RUNID.gz`),
-  one per line.
+  one per line. Without it, all 129 runs named in
+  [data/trec8/run-urls.txt](../../data/trec8/run-urls.txt) are used, as
+  the rule on issue #18 requires; a LIST is for the timing run.
 
 The runs stay on the maintainer's machine (README section 8, "The
 replication data"): the listed ones are unzipped to a temporary

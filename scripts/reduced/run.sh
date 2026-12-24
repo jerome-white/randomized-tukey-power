@@ -23,10 +23,10 @@ while getopts 'r:q:l:h' option; do
         l) _list=$OPTARG ;;
         h)
             cat <<EOF
-Usage: $0 -r RUNS -q QRELS -l LIST
+Usage: $0 -r RUNS -q QRELS [-l LIST]
  -r Directory of the gzipped run files
  -q Qrels file
- -l File naming the run files to use, one per line
+ -l File naming the run files to use, one per line (default: all 129)
 EOF
             exit 0
             ;;
@@ -36,15 +36,21 @@ EOF
     esac
 done
 
-if [ -z ${_runs:-} ] || [ -z ${_qrels:-} ] || [ -z ${_list:-} ]; then
-    echo "$0: -r, -q and -l are required (-h for help)" >&2
+if [ -z ${_runs:-} ] || [ -z ${_qrels:-} ]; then
+    echo "$0: -r and -q are required (-h for help)" >&2
     exit 1
 fi
 
 echo "[ `date` ] $_output" >&2
 
-_selected=`mktemp -d`
-trap "rm -r $_selected" EXIT
+_scratch=`mktemp -d`
+trap "rm -r $_scratch" EXIT
+_selected=$_scratch/runs
+mkdir $_selected
+if [ -z ${_list:-} ]; then
+    _list=$_scratch/list
+    sed 's|.*/||' $ROOT/data/trec8/run-urls.txt > $_list
+fi
 while read run; do
     gzip --decompress --stdout $_runs/$run > $_selected/`basename $run .gz`
 done < $_list
