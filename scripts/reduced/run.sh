@@ -62,8 +62,8 @@ systems: $_systems
 topics: $_topics
 es step: $_es_step
 es bound: $_es_bound
-qrels: $(sha256sum $_qrels | cut -d ' ' -f 1)
-runs: $(ls $_selected | wc -l | tr -d ' ')
+qrels: $(sha256sum $_qrels | cut --delimiter=' ' --fields=1)
+runs: $(ls $_selected | wc --lines | tr --delete ' ')
 $(ls $_selected | sed 's/^/    /')
 EOF
 
@@ -82,6 +82,10 @@ docker run \
        -Des.step=$_es_step \
        -Des.bound=$_es_bound \
        -cp $jar org.irlab.ecir25.experiment.Main \
-       -e simulation -c trec8 -r /runs -q /qrels -o /out \
+       -e simulation \
+       -c trec8 \
+       -r /runs \
+       -q /qrels \
+       -o /out \
        >> $_output/log 2>&1
 echo "finished: $(date --utc +%Y-%m-%dT%H:%M:%SZ)" >> $_output/log
