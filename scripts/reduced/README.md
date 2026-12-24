@@ -1,7 +1,7 @@
 # Reduced simulation run
 
 ```bash
-./run.sh -r RUNS -q QRELS -l LIST
+./run.sh -r RUNS -q QRELS
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -15,11 +15,13 @@ run from anywhere inside the repository.
   it against the recorded checksums and fetches nothing if it passes.
 - QRELS (`-q`) is the qrels file written by
   [../trec8/fetch-qrels.sh](../trec8/fetch-qrels.sh).
-- LIST (`-l`) is a file naming the run files to use (`input.RUNID.gz`),
-  one per line.
+
+All 129 runs named in
+[data/trec8/run-urls.txt](../../data/trec8/run-urls.txt) are used, as
+the rule on issue #18 requires.
 
 The runs stay on the maintainer's machine (README section 8, "The
-replication data"): the listed ones are unzipped to a temporary
+replication data"): they are unzipped to a temporary
 directory, which is all the container sees. The authors' parser reads
 plain text only, and their plotting scripts take the unzipped names,
 `input.RUNID`.
@@ -33,15 +35,16 @@ experiment. Each run writes a new folder,
 
 - `run.json`: the record of the run: start time (`start`), commit,
   image, Java version, the grid, the qrels' SHA-256, the run files used
-  (`runs`, as listed in LIST), and the end time (`end`), which a
+  (`runs`), and the end time (`end`), which a
   run that fails never writes;
 - `log`: the authors' own log, with its timestamps;
 - `logreg_*`: their output, one folder per metric, number of systems and
   number of topics, one file per run and effect step.
 
 The grid in the script is the timing cell: one cell at its most
-expensive setting (10 systems, 50 topics), effect step 0 only, and 100
-simulations. Its time per simulation sets R, S and the effect steps in
-README section 8, which are then written into the script in a commit of
-their own. The authors' code is unseeded, so the committed folder is
-the record of the run.
+expensive setting (10 systems, 50 topics), effect step 0 only, with 16
+simulations per run, the fewest that give the 2,000 simulations per cell
+README section 8 asks for (129 * 16 = 2,064). Its time sets S and the
+effect steps in README section 8, which are then written into the
+script in a commit of their own. The authors' code is unseeded, so the
+committed folder is the record of the run.

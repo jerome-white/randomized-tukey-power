@@ -9,24 +9,22 @@ ROOT=`git rev-parse --show-toplevel`
 
 _output=$ROOT/results/reduced/`date +%Y%m%d-%H%M%S`
 
-_simulations=100
+_simulations=16
 _metrics=MAP
 _systems=10
 _topics=50
 _es_step=0.005
 _es_bound=0
 
-while getopts 'r:q:l:h' option; do
+while getopts 'r:q:h' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
-        l) _list=$OPTARG ;;
         h)
             cat <<EOF
-Usage: $0 -r RUNS -q QRELS -l LIST
+Usage: $0 -r RUNS -q QRELS
  -r Directory of the gzipped run files
  -q Qrels file
- -l File naming the run files to use, one per line
 EOF
             exit 0
             ;;
@@ -36,8 +34,8 @@ EOF
     esac
 done
 
-if [ -z ${_runs:-} ] || [ -z ${_qrels:-} ] || [ -z ${_list:-} ]; then
-    echo "$0: -r, -q and -l are required (-h for help)" >&2
+if [ -z ${_runs:-} ] || [ -z ${_qrels:-} ]; then
+    echo "$0: -r and -q are required (-h for help)" >&2
     exit 1
 fi
 
@@ -45,9 +43,10 @@ echo "[ `date` ] $_output" >&2
 
 _selected=`mktemp -d`
 trap "rm -r $_selected" EXIT
-while read run; do
-    gzip --decompress --stdout $_runs/$run > $_selected/`basename $run .gz`
-done < $_list
+while read url; do
+    run=`basename $url .gz`
+    gzip --decompress --stdout $_runs/$run.gz > $_selected/$run
+done < $ROOT/data/trec8/run-urls.txt
 
 mkdir --parents $_output
 docker build --quiet --tag otero $ROOT/docker/otero > /dev/null
@@ -69,7 +68,7 @@ jq --null-input \
    --arg es_step $_es_step \
    --arg es_bound $_es_bound \
    --arg qrels `sha256sum $_qrels | cut --delimiter=' ' --fields=1` \
-   --rawfile runs $_list \
+   --rawfile runs $ROOT/data/trec8/run-urls.txt \
    '{
       start: $start,
       commit: $commit,
@@ -84,7 +83,7 @@ jq --null-input \
         es_bound: ($es_bound | tonumber)
       },
       qrels_sha256: $qrels,
-      runs: ($runs | split("\n") | map(select(. != "")))
+      runs: ($runs | split("\n") | map(select(. != "") | sub(".*/"; "")))
     }' \
    > $_record
 
