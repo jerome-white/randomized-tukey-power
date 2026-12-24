@@ -9,24 +9,22 @@ ROOT=`git rev-parse --show-toplevel`
 
 _output=$ROOT/results/reduced/`date +%Y%m%d-%H%M%S`
 
-_simulations=100
+_simulations=16
 _metrics=MAP
 _systems=10
 _topics=50
 _es_step=0.005
 _es_bound=0
 
-while getopts 'r:q:l:h' option; do
+while getopts 'r:q:h' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
-        l) _list=$OPTARG ;;
         h)
             cat <<EOF
-Usage: $0 -r RUNS -q QRELS [-l LIST]
+Usage: $0 -r RUNS -q QRELS
  -r Directory of the gzipped run files
  -q Qrels file
- -l File naming the run files to use, one per line (default: all 129)
 EOF
             exit 0
             ;;
@@ -47,10 +45,8 @@ _scratch=`mktemp -d`
 trap "rm -r $_scratch" EXIT
 _selected=$_scratch/runs
 mkdir $_selected
-if [ -z ${_list:-} ]; then
-    _list=$_scratch/list
-    sed 's|.*/||' $ROOT/data/trec8/run-urls.txt > $_list
-fi
+_list=$_scratch/list
+sed 's|.*/||' $ROOT/data/trec8/run-urls.txt > $_list
 while read run; do
     gzip --decompress --stdout $_runs/$run > $_selected/`basename $run .gz`
 done < $_list
