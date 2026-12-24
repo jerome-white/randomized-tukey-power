@@ -39,6 +39,10 @@ if [ -z ${_user:-} ] || [ -z ${_output:-} ]; then
     echo "$0: -u and -o are required (-h for help)" >&2
     exit 1
 fi
+if [ ! -e $_sha ]; then
+    echo "$0: no recorded checksums in $_sha" >&2
+    exit 1
+fi
 
 check() {
     (cd $_output && sha256sum --check --quiet $_sha)
