@@ -6,8 +6,8 @@
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
 the data behind the replication of Figures 1 and 2 of the paper (README
-section 8, "What counts as a replication"). Needs Docker, and is run
-from anywhere inside the repository.
+section 8, "What counts as a replication"). Needs Docker and jq, and is
+run from anywhere inside the repository.
 
 - RUNS (`-r`) is the directory of gzipped TREC-8 run files fetched by
   [../trec8/fetch-runs.sh](../trec8/fetch-runs.sh). This script does not
@@ -31,9 +31,11 @@ set by the values at the top of the script
 experiment. Each run writes a new folder,
 `results/reduced/YYYYMMDD-HHMMSS`, holding:
 
-- `log`: date, commit, image, Java version, the grid, the qrels'
-  SHA-256, the runs used, the authors' own log with its timestamps, and
-  the time the run finished;
+- `run.json`: the record of the run: start time (`date`), commit,
+  image, Java version, the grid, the qrels' SHA-256, the run files used
+  (`runs`, as listed in LIST), and the finish time (`finished`), which a
+  run that fails never writes;
+- `log`: the authors' own log, with its timestamps;
 - `logreg_*`: their output, one folder per metric, number of systems and
   number of topics, one file per run and effect step.
 

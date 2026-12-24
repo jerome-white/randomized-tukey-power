@@ -51,21 +51,42 @@ done < $_list
 
 mkdir --parents $_output
 docker build --quiet --tag otero $ROOT/docker/otero > /dev/null
-cat <<EOF > $_output/log
-date: $(date --utc +%Y-%m-%dT%H:%M:%SZ)
-commit: $(git describe --always --dirty --abbrev=40)
-image: $(docker image inspect otero --format '{{.Id}}')
-java: $(docker run --rm otero java -version 2>&1 | head -n 1)
-simulations: $_simulations
-metrics: $_metrics
-systems: $_systems
-topics: $_topics
-es step: $_es_step
-es bound: $_es_bound
-qrels: $(sha256sum $_qrels | cut --delimiter=' ' --fields=1)
-runs: $(ls $_selected | wc --lines | tr --delete ' ')
-$(ls $_selected | sed 's/^/    /')
-EOF
+now() {
+    date --utc +%Y-%m-%dT%H:%M:%SZ
+}
+
+_record=$_output/run.json
+_java=`docker run --rm otero java -version 2>&1 | head --lines=1`
+jq --null-input \
+   --arg date `now` \
+   --arg commit `git describe --always --dirty --abbrev=40` \
+   --arg image `docker image inspect otero --format '{{.Id}}'` \
+   --arg java "$_java" \
+   --arg simulations $_simulations \
+   --arg metrics $_metrics \
+   --arg systems $_systems \
+   --arg topics $_topics \
+   --arg es_step $_es_step \
+   --arg es_bound $_es_bound \
+   --arg qrels `sha256sum $_qrels | cut --delimiter=' ' --fields=1` \
+   --rawfile runs $_list \
+   '{
+      date: $date,
+      commit: $commit,
+      image: $image,
+      java: $java,
+      grid: {
+        simulations: ($simulations | tonumber),
+        metrics: ($metrics | split(",")),
+        systems: ($systems | split(",") | map(tonumber)),
+        topics: ($topics | split(",") | map(tonumber)),
+        es_step: ($es_step | tonumber),
+        es_bound: ($es_bound | tonumber)
+      },
+      qrels_sha256: $qrels,
+      runs: ($runs | split("\n") | map(select(. != "")))
+    }' \
+   > $_record
 
 jar=/opt/otero/target/ecir25-1.0-jar-with-dependencies.jar
 docker run \
@@ -87,5 +108,7 @@ docker run \
        -r /runs \
        -q /qrels \
        -o /out \
-       >> $_output/log 2>&1
-echo "finished: $(date --utc +%Y-%m-%dT%H:%M:%SZ)" >> $_output/log
+       > $_output/log 2>&1
+
+jq --arg finished `now` '.finished = $finished' $_record > $_record.tmp
+mv $_record.tmp $_record
