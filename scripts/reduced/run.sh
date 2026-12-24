@@ -58,7 +58,7 @@ now() {
 _record=$_output/run.json
 _java=`docker run --rm otero java -version 2>&1 | head --lines=1`
 jq --null-input \
-   --arg date `now` \
+   --arg start `now` \
    --arg commit `git describe --always --dirty --abbrev=40` \
    --arg image `docker image inspect otero --format '{{.Id}}'` \
    --arg java "$_java" \
@@ -71,7 +71,7 @@ jq --null-input \
    --arg qrels `sha256sum $_qrels | cut --delimiter=' ' --fields=1` \
    --rawfile runs $_list \
    '{
-      date: $date,
+      start: $start,
       commit: $commit,
       image: $image,
       java: $java,
@@ -110,5 +110,5 @@ docker run \
        -o /out \
        > $_output/log 2>&1
 
-jq --arg finished `now` '.finished = $finished' $_record > $_record.tmp
+jq --arg end `now` '.end = $end' $_record > $_record.tmp
 mv $_record.tmp $_record

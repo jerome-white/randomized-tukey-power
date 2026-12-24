@@ -31,9 +31,9 @@ set by the values at the top of the script
 experiment. Each run writes a new folder,
 `results/reduced/YYYYMMDD-HHMMSS`, holding:
 
-- `run.json`: the record of the run: start time (`date`), commit,
+- `run.json`: the record of the run: start time (`start`), commit,
   image, Java version, the grid, the qrels' SHA-256, the run files used
-  (`runs`, as listed in LIST), and the finish time (`finished`), which a
+  (`runs`, as listed in LIST), and the end time (`end`), which a
   run that fails never writes;
 - `log`: the authors' own log, with its timestamps;
 - `logreg_*`: their output, one folder per metric, number of systems and
