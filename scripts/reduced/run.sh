@@ -4,11 +4,14 @@
 #
 #     sh scripts/reduced/run.sh RUNS QRELS LIST
 #
-# RUNS is the directory of TREC-8 run files, QRELS the qrels file, and
-# LIST a file naming the run files to use, one per line. The runs stay on
-# the maintainer's machine (README section 8, "The replication data"): the
-# listed ones are copied to a temporary directory, which is all the
-# container sees.
+# RUNS is the directory of gzipped TREC-8 run files fetched by
+# scripts/trec8/fetch-runs.sh, QRELS the qrels file written by
+# scripts/trec8/fetch-qrels.sh, and LIST a file naming the run files to
+# use (input.RUNID.gz), one per line. The runs stay on the maintainer's
+# machine (README section 8, "The replication data"): the listed ones are
+# unzipped to a temporary directory, which is all the container sees.
+# Their parser reads plain text only, and their plotting scripts take the
+# unzipped names, input.RUNID.
 #
 # Needs Docker. Builds the image of the authors' code, patched so that its
 # grid is set by the values below (docker/otero/grid.patch), and runs their
@@ -49,7 +52,7 @@ echo "[ `date` ] $_out" >&2
 _selected=`mktemp -d`
 trap "rm -r $_selected" EXIT
 while read run; do
-    cp $_runs/$run $_selected/
+    gzip --decompress --stdout $_runs/$run > $_selected/`basename $run .gz`
 done < $_list
 
 mkdir --parents $_out
