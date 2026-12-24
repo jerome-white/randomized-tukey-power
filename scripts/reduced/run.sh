@@ -110,5 +110,6 @@ docker run \
        -o /out \
        > $_output/log 2>&1
 
-jq --arg end `now` '.end = $end' $_record > $_record.tmp
-mv $_record.tmp $_record
+tmp=`mktemp`
+jq --arg end `now` '.end = $end' $_record > $tmp
+mv $tmp $_record
