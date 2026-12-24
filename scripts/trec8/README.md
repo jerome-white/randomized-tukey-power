@@ -7,7 +7,7 @@
 Fetches the 129 TREC-8 ad hoc run files from NIST's results area and
 checks them against the expected checksums in this repository
 ([data/trec8/runs.sha256](../../data/trec8/runs.sha256)). If files already exist and all checksums
-matche nothing is done.
+match, nothing is done.
 
 The username and password (`-u ... -p ...`) come from the login NIST
 gives on request, after its agreement on the dissemination of TREC
