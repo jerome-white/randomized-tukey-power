@@ -524,10 +524,13 @@ that decides it, and not a match of curves.
 
 What the paper's figures average over [verified: arXiv v1, section 4]. Each
 bar of Figure 1 is the mean of 129,000 simulations, 1,000 for each of the
-129 TREC-8 runs. Figure 2 also uses 1,000 simulations per run, but the
-text does not say that its curves are averaged over the 129 runs
-[unverified]. Both use average precision, alpha 0.05, 3, 5 or 10 systems,
-and 10, 30 or 50 topics.
+129 TREC-8 runs. Figure 2 also uses 1,000 simulations per run. The text
+does not say that its curves are averaged over the runs, but the code does
+it: the experiment loops over every run file in the directory it is given,
+and the plotting script averages the per-run rates over all files found
+[verified: read, `ExperimentCompareTests.java` and
+`plot-simulation-power.py` at `e6bcc5c`]. Both use average precision,
+alpha 0.05, 3, 5 or 10 systems, and 10, 30 or 50 topics.
 
 What the reduced run keeps and what it reduces. It keeps the scenarios,
 the statistics, alpha, the metric and the 100,000 permutations, because the
@@ -589,6 +592,69 @@ covers:
 A partly replicated or not replicated verdict is a result about the
 published code or about this setup, and each leads to its own issue.
 
+### The replication data
+
+The authors' code reads two inputs: a directory of TREC run files (`-r`)
+and one qrels file (`-q`) [verified: read, `Main.java` and
+`TRECParser.java` at `e6bcc5c`].
+
+- **Run files.** One file per submitted run, one line per retrieved
+  document. The parser reads the topic from the first column and the
+  document from the third, and takes the ranking from the order of the
+  lines; the rank and score columns are not read. For every run and topic
+  it fits a logistic curve of relevance against rank, and the simulated
+  systems are drawn from that curve [verified: read,
+  `ProbabilityModel.java`]. So the input is the raw rankings, and the code
+  computes average precision itself. The plotting scripts only pick up
+  result files of runs whose names start with `input` [verified: read].
+- **Qrels.** The TREC-8 ad hoc relevance judgments, one line per judged
+  document (topic, iteration, document, relevance 0 or 1) [verified:
+  read, NIST's qrels page]. The parser reads the first, third and fourth
+  columns [verified: read].
+
+Where they come from [verified: read, trec.nist.gov, 2026-12-23]:
+
+- The qrels are public:
+  `https://trec.nist.gov/data/qrels_eng/qrels.trec8.adhoc.parts1-5.tar.gz`,
+  325,935 bytes, last modified 2000-02-16. The page states no terms of
+  use.
+- The runs are in NIST's password-protected results area, one gzipped
+  file per run. Access is requested from the TREC Program Manager, and
+  before access is granted the requester signs TREC's "Agreement
+  Concerning Dissemination of TREC Results" [verified: read, the agreement
+  as signed by the maintainer, 2026-12-23]. NIST then gives a login. The
+  folder is not listed, so the 129 files are named in
+  `data/trec8/run-urls.txt`, the links on the public page
+  https://pages.nist.gov/trec-browser/trec8/adhoc/runs/ as of 2026-12-23.
+
+What the agreement asks of this project [verified: read, the agreement].
+It governs how TREC results are reported, not how the data is used:
+
+- A publication states the limits of the testing conditions and the
+  experimental nature of the tasks, data and evaluation, and references
+  the full TREC-8 proceedings (guideline 1). References to TREC on a web
+  site link to the TREC web site (guideline 5).
+- Comparisons between systems may not be made with other named teams for
+  individual tests, and are made only with accepted significance tests,
+  whose results are given (guideline 6). The simulations draw systems from
+  the runs but do not compare the teams; whether per-run output may name
+  the runs is decided before any is committed.
+- A copy of any publication that quotes or refers to TREC results goes to
+  the TREC program chair (guideline 7).
+
+How they are kept. The runs are not committed and not redistributed: the
+agreement gives no permission to do so. They stay on the maintainer's
+machine. The repository holds the script that fetches them
+(`scripts/trec8/fetch-runs.sh`, described in `scripts/trec8/README.md`),
+the list of files, and `data/trec8/runs.sha256`, the SHA-256 of each
+file. The checksums were recorded by the maintainer from the files first
+downloaded, and the script only checks against them, so anyone with
+their own access can confirm they hold the same files. There are 129
+runs, the number the paper uses [verified: the 129 lines of
+`data/trec8/runs.sha256`]. The qrels are fetched by
+`scripts/trec8/fetch-qrels.sh` and checked against
+`data/trec8/qrels.sha256`.
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
@@ -601,10 +667,8 @@ published code or about this setup, and each leads to its own issue.
 - Does a step-down variant recover power? Which form is valid for
   permutation tests in this design?
 - Does studentizing help, and when?
-- Which data should the replication use? The published simulations were
-  built from TREC-8 runs, which the authors' repository does not contain
-  (its README says to obtain them); whether the runs and qrels can be
-  obtained and used is unchecked.
+- May per-run simulation output name the TREC-8 runs, given guideline 6
+  of TREC's agreement (section 8, "The replication data")?
 - Does the spread between systems inflate the shuffle null (section 4,
   item 6), and does the test recover power when systems are clustered or
   unevenly spaced?
@@ -622,6 +686,7 @@ published code or about this setup, and each leads to its own issue.
 | 2026-11-13 | Name the paper's limits specifically; avoid "fair".           |
 | 2026-11-13 | Cross the statistic with the correction in the comparison.    |
 | 2026-11-14 | Use the authors' Java code as the replication baseline (#7).  |
+| 2026-12-23 | Keep the TREC-8 runs out of the repository (#17).             |
 
 ## 11. Glossary
 
