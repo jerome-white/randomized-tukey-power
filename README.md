@@ -644,13 +644,16 @@ It governs how TREC results are reported, not how the data is used:
 
 How they are kept. The runs are not committed and not redistributed: the
 agreement gives no permission to do so. They stay on the maintainer's
-machine. The repository holds the scripts that fetch and check them
-(`scripts/trec8/`), the list of files, and what the check records:
-`data/trec8/runs.sha256`, each file's SHA-256, and `data/trec8/runs.csv`,
-each run's line and topic counts. The qrels are fetched by
+machine. The repository holds the script that fetches them
+(`scripts/trec8/fetch-runs.sh`, described in `scripts/trec8/README.md`),
+the list of files, and `data/trec8/runs.sha256`, the SHA-256 of each
+file. The checksums were recorded by the maintainer from the files first
+downloaded, and the script only checks against them, so anyone with
+their own access can confirm they hold the same files. There are 129
+runs, the number the paper uses [verified: the 129 lines of
+`data/trec8/runs.sha256`]. The qrels are fetched by
 `scripts/trec8/fetch-qrels.sh` and checked against
-`data/trec8/qrels.sha256`. The counts the replication relies on are
-written here from those files. [To be filled.]
+`data/trec8/qrels.sha256`.
 
 ## 9. Open questions
 
