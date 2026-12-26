@@ -60,7 +60,7 @@ jq --null-input \
    --arg start `now` \
    --arg commit `git describe --always --dirty --abbrev=40` \
    --arg image `docker image inspect otero --format '{{.Id}}'` \
-   --arg java `docker run --rm otero java -version 2>&1 | head --lines=1` \
+   --arg java "`docker run --rm otero java -version 2>&1 | head --lines=1`" \
    --arg simulations $_simulations \
    --arg metrics $_metrics \
    --arg systems $_systems \
