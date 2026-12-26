@@ -533,20 +533,38 @@ and the plotting script averages the per-run rates over all files found
 alpha 0.05, 3, 5 or 10 systems, and 10, 30 or 50 topics.
 
 What the reduced run keeps and what it reduces. It keeps the scenarios,
-the statistics, alpha, the metric and the 100,000 permutations, because the
-permutation count is part of the method. It reduces the number of runs `R`
-and the simulations per run `S`, and it uses a coarser grid of effect
-steps. The runs are chosen by a recorded rule, and the per-run output files
-are kept, so the spread across runs is reported next to the average. A
-subset of runs gives a different average from all 129, and that is a stated
-limit of the replication.
+the statistics, alpha, the metric, the 100,000 permutations (the
+permutation count is part of the method), all 129 runs and all 51 effect
+steps. It reduces only the simulations per run, `S`, from 1,000. The
+metric is average precision, the one both figures use; the authors' code
+also runs NDCG, which the figures do not show, so it is not run. The
+per-run output files are kept, but with a small `S` a run's rate is
+mostly simulation noise, so only the average over the 129 runs is
+reported.
 
 The Monte Carlo error of a rate `p` estimated from `N = R * S` simulations
 is `sqrt(p * (1 - p) / N)`. The rule for the reduced grid is `N >= 2,000`
 in every cell, which gives an error of at most about 0.005 near 0.05 and
-0.011 near 0.5. The values of `R`, `S` and the effect steps are written
-here, in a commit of their own, after one timing run of a single cell by
-the maintainer and before the runs that produce results. [To be filled.]
+0.011 near 0.5.
+
+The values, fixed on 2026-12-26 before any run that produces results:
+
+- `R = 129`: all the runs, the rule fixed on issue #18, so the average is
+  over the same runs as the paper's.
+- `S = 16`: the smallest that meets the rule, `N = 129 * 16 = 2,064`.
+- Effect steps: all 51 of the authors' loop, 0 to 0.25 by 0.005 (an
+  `es.bound` of 0.255, their own value).
+- Average precision; 3, 5 and 10 systems; 10, 30 and 50 topics: 9 cell
+  sizes, 459 cells in all.
+
+These change the plan above, which reduced `R` and the effect steps and
+reported the spread across runs. A subset of runs adds an error from the
+choice of runs that `N` does not count, and with all 129 runs `S` must be
+small to keep the cost down, which makes each run's rate too noisy to
+report. The full set of effect steps was judged affordable on the
+maintainer's machine with the runner's parallel containers. Only one
+cell was timed first, the largest cell size at step 0; its output is
+committed once the open question on naming runs (section 9) is settled.
 
 The claims, each judged in every cell that is run:
 

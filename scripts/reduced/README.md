@@ -44,13 +44,10 @@ experiment. Each run writes a new folder,
 - `logreg_*`: their output, one folder per metric, number of systems and
   number of topics, one file per run and effect step.
 
-The grid in the script is the timing cell: one cell at its most
-expensive setting (10 systems, 50 topics), effect step 0 only, with 16
-simulations per run, the fewest that give the 2,000 simulations per cell
-README section 8 asks for (129 * 16 = 2,064). Its time sets S and the
-effect steps in README section 8, which are then written into the
-script in a commit of their own. The authors' code is unseeded, so the
-committed folder is the record of the run.
+The grid in the script is the one fixed in README section 8, "What
+counts as a replication": average precision; 3, 5 and 10 systems; 10, 30
+and 50 topics; all 51 effect steps; 16 simulations per run. The authors'
+code is unseeded, so the committed folder is the record of the run.
 
 ## Running in parallel
 

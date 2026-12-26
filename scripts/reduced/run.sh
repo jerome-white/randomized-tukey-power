@@ -15,10 +15,10 @@ _output=$ROOT/results/reduced/`date +%Y%m%d-%H%M%S`
 
 _simulations=16
 _metrics=MAP
-_systems=10
-_topics=50
+_systems=3,5,10
+_topics=10,30,50
 _es_step=0.005
-_es_bound=0
+_es_bound=0.255
 
 while getopts 'r:q:j:h' option; do
     case $option in
