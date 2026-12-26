@@ -6,8 +6,9 @@
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
 the data behind the replication of Figures 1 and 2 of the paper (README
-section 8, "What counts as a replication"). Needs Docker and jq, and is
-run from anywhere inside the repository.
+section 8, "What counts as a replication"). It is run from anywhere
+inside the repository; "From a fresh clone" below lists what it needs
+and the steps from the start.
 
 - RUNS (`-r`) is the directory of gzipped TREC-8 run files fetched by
   [../trec8/fetch-runs.sh](../trec8/fetch-runs.sh). This script does not
@@ -78,3 +79,40 @@ results. On a Mac the CPUs Docker can use are set in Docker Desktop
 A stopped run (Ctrl-C) stops its containers and leaves a folder with no
 `end`, and with `.tmp` placeholders for the results that were under way.
 It is not resumed: run the script again, into a new folder.
+
+## From a fresh clone
+
+Needs:
+
+- Docker. On a Mac, Docker Desktop, with as many CPUs as the machine
+  has (Settings, Resources).
+- jq and wget.
+- GNU coreutils, ahead of the system's own tools on the `PATH`. The
+  scripts use GNU options that macOS's tools do not have (`date --utc`,
+  `mktemp --directory`, `head --lines`, `cut --delimiter`), and
+  `sha256sum` and `realpath`.
+- A NIST login for the TREC-8 runs (README section 8, "The replication
+  data").
+
+From the top of the repository, with USER the NIST login's username:
+
+```bash
+./scripts/trec8/fetch-runs.sh -u USER -o tmp/data
+./scripts/trec8/fetch-qrels.sh -o tmp/qrels
+./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc
+```
+
+The first asks for the password and fetches the 129 runs one at a time,
+with a pause between them; if `tmp/data` already holds them and they
+pass the checksum test, it fetches nothing. The second fetches and
+checks the qrels. The third runs the experiment and prints the folder
+it writes to. Any directories will do in place of `tmp/data` and
+`tmp/qrels`; neither is tracked by git.
+
+Progress can be followed by counting the result files, of which a full
+run writes one per run and cell (129 * 459 = 59,211 for the grid in
+README section 8):
+
+```bash
+find results/reduced/YYYYMMDD-HHMMSS -name '*.tsv' | wc -l
+```
