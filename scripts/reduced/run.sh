@@ -20,15 +20,17 @@ _topics=50
 _es_step=0.005
 _es_bound=0
 
-while getopts 'r:q:h' option; do
+while getopts 'r:q:j:h' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
+        j) _jobs=$OPTARG ;;
         h)
             cat <<EOF
-Usage: $0 -r RUNS -q QRELS
+Usage: $0 -r RUNS -q QRELS [-j JOBS]
  -r Directory of the gzipped run files
  -q Qrels file
+ -j Number of containers to run at once (default: see README.md)
 EOF
             exit 0
             ;;
@@ -43,10 +45,23 @@ if [ -z ${_runs:-} ] || [ -z ${_qrels:-} ]; then
     exit 1
 fi
 
+cpus=`docker info --format '{{.NCPU}}'`
+if [ -z ${_jobs:-} ]; then
+    _jobs=$(( (2 * cpus + _simulations - 1) / _simulations ))
+fi
+
 echo "[ `date` ] $_output" >&2
 
 selected=`mktemp --directory`
-trap "rm --recursive $selected" EXIT
+containers=
+cleanup() {
+    if [ -n "$containers" ]; then
+        docker kill $containers > /dev/null 2>&1 || true
+    fi
+    rm --recursive $selected
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 while read url; do
     run=`basename $url .gz`
     gzip --decompress --stdout $_runs/$run.gz > $selected/$run
@@ -67,6 +82,8 @@ jq --null-input \
    --arg topics $_topics \
    --arg es_step $_es_step \
    --arg es_bound $_es_bound \
+   --arg jobs $_jobs \
+   --arg cpus $cpus \
    --arg qrels `sha256sum $_qrels | cut --delimiter=' ' --fields=1` \
    --rawfile runs $ROOT/data/trec8/run-urls.txt \
    '{
@@ -82,32 +99,51 @@ jq --null-input \
         es_step: ($es_step | tonumber),
         es_bound: ($es_bound | tonumber)
       },
+      jobs: ($jobs | tonumber),
+      cpus: ($cpus | tonumber),
       qrels_sha256: $qrels,
       runs: ($runs | split("\n") | map(select(. != "") | sub(".*/"; "")))
     }' \
    > $record
 
 jar=/opt/otero/target/ecir25-1.0-jar-with-dependencies.jar
-docker run \
-       --rm \
-       --volume $selected:/runs:ro \
-       --volume $_qrels:/qrels:ro \
-       --volume $_output:/out \
-       otero \
-       java \
-       -Dsimulations=$_simulations \
-       -Dmetrics=$_metrics \
-       -Dsystems=$_systems \
-       -Dtopics=$_topics \
-       -Des.step=$_es_step \
-       -Des.bound=$_es_bound \
-       -cp $jar org.irlab.ecir25.experiment.Main \
-       -e simulation \
-       -c trec8 \
-       -r /runs \
-       -q /qrels \
-       -o /out \
-       > $_output/log 2>&1
+pids=
+for i in `seq $_jobs`; do
+    name=otero-`basename $_output`-$i
+    containers="$containers $name"
+    docker run \
+           --rm \
+           --name $name \
+           --volume $selected:/runs:ro \
+           --volume $_qrels:/qrels:ro \
+           --volume $_output:/out \
+           otero \
+           java \
+           -Dsimulations=$_simulations \
+           -Dmetrics=$_metrics \
+           -Dsystems=$_systems \
+           -Dtopics=$_topics \
+           -Des.step=$_es_step \
+           -Des.bound=$_es_bound \
+           -cp $jar org.irlab.ecir25.experiment.Main \
+           -e simulation \
+           -c trec8 \
+           -r /runs \
+           -q /qrels \
+           -o /out \
+           > $_output/log.$i 2>&1 &
+    pids="$pids $!"
+done
+
+failed=0
+for pid in $pids; do
+    wait $pid || failed=1
+done
+containers=
+if [ $failed -ne 0 ]; then
+    echo "$0: a container failed; see $_output/log.*" >&2
+    exit 1
+fi
 
 tmp=`mktemp`
 jq --arg end `now` '.end = $end' $record > $tmp
