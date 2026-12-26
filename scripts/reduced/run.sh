@@ -53,13 +53,14 @@ fi
 echo "[ `date` ] $_output" >&2
 
 selected=`mktemp --directory`
-containers=
+containers=()
 cleanup() {
-    if [ -n "$containers" ]; then
-        docker kill $containers > /dev/null 2>&1 || true
+    if [ ${#containers[@]} -gt 0 ]; then
+        docker kill ${containers[@]} > /dev/null 2>&1 || true
     fi
     rm --recursive $selected
 }
+
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 while read url; do
@@ -107,10 +108,10 @@ jq --null-input \
    > $record
 
 jar=/opt/otero/target/ecir25-1.0-jar-with-dependencies.jar
-pids=
+pids=()
 for i in `seq $_jobs`; do
     name=otero-`basename $_output`-$i
-    containers="$containers $name"
+    containers+=( $name )
     docker run \
            --rm \
            --name $name \
@@ -132,14 +133,14 @@ for i in `seq $_jobs`; do
            -q /qrels \
            -o /out \
            > $_output/log.$i 2>&1 &
-    pids="$pids $!"
+    pids+=( $! )
 done
 
 failed=0
-for pid in $pids; do
+for pid in ${pids[@]}; do
     wait $pid || failed=1
 done
-containers=
+containers=()
 if [ $failed -ne 0 ]; then
     echo "$0: a container failed; see $_output/log.*" >&2
     exit 1
