@@ -1,0 +1,71 @@
+--- a/src/main/java/org/irlab/ecir25/experiment/ExperimentCompareTests.java
++++ b/src/main/java/org/irlab/ecir25/experiment/ExperimentCompareTests.java
+@@ -13,12 +13,16 @@
+ import java.nio.file.Path;
+ import java.nio.file.StandardCopyOption;
+ import java.nio.file.StandardOpenOption;
++import java.util.Arrays;
+ 
+ public class ExperimentCompareTests {
+ 
+   private static final Logger LOG = LogManager.getLogger();
+ 
+-  private static final int SIMULATIONS = 1000;
++  // Patched (randomized-tukey-power #18): the grid is read from system
++  // properties, whose defaults are the values published at e6bcc5c.
++  private static final int SIMULATIONS =
++      Integer.getInteger("simulations", 1000);
+ 
+   public static void run(CommandLine args) {
+     int THREADS = Runtime.getRuntime().availableProcessors();
+@@ -28,10 +32,25 @@
+     Path qrelsPath = Path.of(args.getOptionValue("q"));
+     Path outputFolderPath = Path.of(args.getOptionValue("o"));
+ 
+-    MetricEnum[] metrics = new MetricEnum[] { MetricEnum.MAP, MetricEnum.NDCG };
++    MetricEnum[] metrics =
++        Arrays.stream(System.getProperty("metrics", "MAP,NDCG").split(","))
++              .map(MetricEnum::valueOf)
++              .toArray(MetricEnum[]::new);
+     double[] alphas = new double[] { 0.05 };
+-    int[] samplesizes = new int[] { 10, 30, 50 };
+-    int[] numbersOfSystems = new int[] { 3, 5, 10 };
++    int[] samplesizes = intsProperty("topics", "10,30,50");
++    int[] numbersOfSystems = intsProperty("systems", "3,5,10");
++    double esStep =
++        Double.parseDouble(System.getProperty("es.step", "0.005"));
++    double esBound =
++        Double.parseDouble(System.getProperty("es.bound", "0.255"));
++    LOG.info("Grid: simulations {}, metrics {}, systems {}, topics {}, "
++             + "es step {}, es bound {}",
++             SIMULATIONS,
++             Arrays.toString(metrics),
++             Arrays.toString(numbersOfSystems),
++             Arrays.toString(samplesizes),
++             esStep,
++             esBound);
+ 
+     for (MetricEnum metric : metrics) {
+       for (double alpha : alphas) {
+@@ -63,7 +82,7 @@
+                                                         runPath);
+               systemModel.fitSystem();
+ 
+-              for (double es = 0.00d; es <= 0.255; es += 0.005d) {
++              for (double es = 0.00d; es <= esBound; es += esStep) {
+                 boolean created = createResultsFile(experimentOutput, runName, es);
+ 
+                 if (!created) {
+@@ -127,6 +146,12 @@
+         }
+       }
+     }
++  }
++
++  private static int[] intsProperty(String name, String fallback) {
++    return Arrays.stream(System.getProperty(name, fallback).split(","))
++                 .mapToInt(Integer::parseInt)
++                 .toArray();
+   }
+ 
+   private static boolean createResultsFile(Path outputFolder, String runFile, double es) {
