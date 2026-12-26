@@ -7,6 +7,10 @@ set -eu
 
 ROOT=`git rev-parse --show-toplevel`
 
+now() {
+    date --utc +%Y-%m-%dT%H:%M:%SZ
+}
+
 _output=$ROOT/results/reduced/`date +%Y%m%d-%H%M%S`
 
 _simulations=16
@@ -41,26 +45,22 @@ fi
 
 echo "[ `date` ] $_output" >&2
 
-_selected=`mktemp -d`
-trap "rm -r $_selected" EXIT
+selected=`mktemp --directory`
+trap "rm --recursive $selected" EXIT
 while read url; do
     run=`basename $url .gz`
-    gzip --decompress --stdout $_runs/$run.gz > $_selected/$run
+    gzip --decompress --stdout $_runs/$run.gz > $selected/$run
 done < $ROOT/data/trec8/run-urls.txt
 
 mkdir --parents $_output
 docker build --quiet --tag otero $ROOT/docker/otero > /dev/null
-now() {
-    date --utc +%Y-%m-%dT%H:%M:%SZ
-}
 
-_record=$_output/run.json
-_java=`docker run --rm otero java -version 2>&1 | head --lines=1`
+record=$_output/run.json
 jq --null-input \
    --arg start `now` \
    --arg commit `git describe --always --dirty --abbrev=40` \
    --arg image `docker image inspect otero --format '{{.Id}}'` \
-   --arg java "$_java" \
+   --arg java `docker run --rm otero java -version 2>&1 | head --lines=1` \
    --arg simulations $_simulations \
    --arg metrics $_metrics \
    --arg systems $_systems \
@@ -85,12 +85,12 @@ jq --null-input \
       qrels_sha256: $qrels,
       runs: ($runs | split("\n") | map(select(. != "") | sub(".*/"; "")))
     }' \
-   > $_record
+   > $record
 
 jar=/opt/otero/target/ecir25-1.0-jar-with-dependencies.jar
 docker run \
        --rm \
-       --volume $_selected:/runs:ro \
+       --volume $selected:/runs:ro \
        --volume $_qrels:/qrels:ro \
        --volume $_output:/out \
        otero \
@@ -110,5 +110,5 @@ docker run \
        > $_output/log 2>&1
 
 tmp=`mktemp`
-jq --arg end `now` '.end = $end' $_record > $tmp
-mv $tmp $_record
+jq --arg end `now` '.end = $end' $record > $tmp
+mv $tmp $record
