@@ -50,6 +50,12 @@ counts as a replication": average precision; 3, 5 and 10 systems; 10, 30
 and 50 topics; all 51 effect steps; 16 simulations per run. The authors'
 code is unseeded, so the committed folder is the record of the run.
 
+`results/reduced` is a submodule: a private repository, because the
+per-run files name TREC runs (README section 8, "The replication
+data"). A run's folder is committed there, then the new submodule
+pointer here. Without access to it, the folder is empty after a clone
+and the runner still writes into it; its output then stays local.
+
 ## Running in parallel
 
 The authors' code works through the grid one cell size at a time, then
