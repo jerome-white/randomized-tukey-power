@@ -77,6 +77,14 @@ obtaining a result is as important as the result itself.
   committed when it will be rerun or belongs to the experiment suite; a
   one-off check leaves its command in the comment. A value that is only
   estimated, such as one read off a plot, is labelled as an estimate.
+- **Output whose data may not be published is kept private.** Raw output
+  that the terms of its data restrict, such as per-run output named by
+  TREC run, is committed to the private repository mounted as a submodule
+  at `results/reduced`, not to this one. A number cited from it is
+  computed by a committed script, and what the script produces, such as
+  averages over runs, is committed here, with the submodule pointer
+  recording which output it came from. The maintainer gives access to the
+  private repository on request, to contributors and auditors.
 - **Fix the plan before looking at results.** The question, the metrics and
   the rule for deciding what counts as a win are written in an issue before
   the experiment that tests them runs. If the plan changes after results
