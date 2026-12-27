@@ -1,0 +1,4 @@
+[submodule "results/reduced"]
+	path = results/reduced
+	url = ../randomized-tukey-power-results.git
+	branch = main
