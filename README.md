@@ -655,8 +655,9 @@ It governs how TREC results are reported, not how the data is used:
 - Comparisons between systems may not be made with other named teams for
   individual tests, and are made only with accepted significance tests,
   whose results are given (guideline 6). The simulations draw systems from
-  the runs but do not compare the teams; whether per-run output may name
-  the runs is decided before any is committed.
+  the runs but do not compare the teams. Their per-run output is named by
+  run, so it is kept private (below), and only averages over the runs are
+  published.
 - A copy of any publication that quotes or refers to TREC results goes to
   the TREC program chair (guideline 7).
 
@@ -673,6 +674,18 @@ runs, the number the paper uses [verified: the 129 lines of
 `scripts/trec8/fetch-qrels.sh` and checked against
 `data/trec8/qrels.sha256`.
 
+How the output is kept. The output of the authors' simulation names each
+TREC run, so it is committed to a private repository, mounted here as a
+submodule at `results/reduced`, and not to this one (`CONTRIBUTING.md`,
+"Output whose data may not be published is kept private"). What is
+published from it, such as the averages over runs that the replication
+is judged on, is computed by a committed script and committed here,
+with the submodule pointer recording which output it came from. The
+maintainer gives access to the private repository on request. Without
+access, `git submodule update --init` fails for that folder only. Whether
+named comparisons may be published, as a replication of the Million
+Query experiment would need, is left until that work starts.
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
@@ -685,8 +698,10 @@ runs, the number the paper uses [verified: the 129 lines of
 - Does a step-down variant recover power? Which form is valid for
   permutation tests in this design?
 - Does studentizing help, and when?
-- May per-run simulation output name the TREC-8 runs, given guideline 6
-  of TREC's agreement (section 8, "The replication data")?
+- May comparisons between named TREC runs be published under guideline
+  6 of TREC's agreement if the tests are reported in full, as a
+  replication of the Million Query experiment would need (section 8,
+  "The replication data")?
 - Does the spread between systems inflate the shuffle null (section 4,
   item 6), and does the test recover power when systems are clustered or
   unevenly spaced?
@@ -705,6 +720,7 @@ runs, the number the paper uses [verified: the 129 lines of
 | 2026-11-13 | Cross the statistic with the correction in the comparison.    |
 | 2026-11-14 | Use the authors' Java code as the replication baseline (#7).  |
 | 2026-12-23 | Keep the TREC-8 runs out of the repository (#17).             |
+| 2026-12-27 | Keep named per-run output in a private submodule (#18).       |
 
 ## 11. Glossary
 
