@@ -3,6 +3,7 @@
 
 using ArgParse
 using CodecZlib
+using CSV
 using JSON
 using Logging
 using Printf
@@ -115,11 +116,10 @@ function rates(run::AbstractString, record, systems, topics)
         throw(ErrorException("no single folder $prefix* in $run"))
     end
     name = @sprintf("%s-es-%.3f.tsv", record["run"], record["step"])
-    lines = readlines(joinpath(run, only(folders), name))
-    tests = split(lines[1], '\t')
-    observed = parse.(Float64, split(lines[2], '\t'))
+    # A header and one row of rates; only fails if there is not one row.
+    row = only(CSV.File(joinpath(run, only(folders), name); delim = '\t'))
 
-    return Dict(String(k) => v for (k, v) in zip(tests, observed))
+    return Dict(String(k) => Float64(row[k]) for k in propertynames(row))
 end
 
 function main(run::AbstractString)
