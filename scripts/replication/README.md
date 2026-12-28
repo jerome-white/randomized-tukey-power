@@ -111,3 +111,32 @@ Benjamini-Hochberg at every step, so their curves would lie under those
 [verified: equal in `averages.csv`]. Both reject every hypothesis
 exactly when the largest p-value is at most alpha [reasoned]. The
 script checks the equality and stops if it does not hold.
+
+# Past the plotted steps
+
+```bash
+julia --project=. scripts/replication/beyond.jl \
+    --averages results/replication/averages.csv \
+    --margin 3 --min-step 0.155 --power 0.1 \
+    > results/replication/beyond.csv
+```
+
+Answers the three questions of issue #29, fixed there before any average
+was computed, on the effect steps from `--min-step` up, past the 0.15
+that Figure 2 shows. They are findings, not part of the verdict of
+README section 8.
+
+1. Claim 3's ordering: where either power exceeds `--power`, is the
+   randomized Tukey HSD's complete power above that of Wilcoxon with BH
+   or the t-test with Bonferroni by more than `--margin` errors of the
+   difference?
+2. Claim 4: at 5 and 10 systems, is the randomized Tukey HSD's complete
+   power above `--power` by more than `--margin` errors at `--power`?
+3. Monotone curves: for each test and cell size, does complete power
+   fall from one step to the next by more than `--margin` errors of the
+   difference? Pairs of steps are taken within the range checked.
+
+The output, on standard output, is one CSV line per check, with the
+same columns as `judge.jl`'s but `question` for `claim` and no
+`reversed`; `step` is the later step of a pair in question 3. The count
+of checks and failures per question goes to standard error.
