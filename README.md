@@ -759,6 +759,14 @@ access, `git submodule update --init` fails for that folder only. Whether
 named comparisons may be published, as a replication of the Million
 Query experiment would need, is left until that work starts.
 
+Each run records in its `run.json` the commit it ran at. Pull requests
+are merged with merge commits, so those commits are on `master`, except
+for the two runs of issue #18, whose pull request (#28) was squashed:
+their commits, `97854c7` (the timing run) and `a860b88` (the reduced
+run), are on that pull request's branch, which GitHub keeps
+[verified: both reachable from `pull/28/head`], and are fetched with
+`git fetch origin pull/28/head`.
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
