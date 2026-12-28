@@ -76,60 +76,49 @@ function list_files(run::AbstractString)
     return files
 end
 
-"""The tests and rates of one per-run file: a header and one line."""
-function read_rates(path::AbstractString)
-    lines = readlines(path)
-    if length(lines) != 2
-        throw(ErrorException("$path has $(length(lines)) lines, not 2"))
+"""One row per file and test.
+
+CSV.jl reads the files in parallel, one task per file, on all of Julia's
+threads, and labels each row with the index of its file.
+"""
+function read_all(files::Vector{RunFile})
+    rates = DataFrame(
+        CSV.File(
+            [file.path for file in files];
+            delim = '\t',
+            types = Float64,
+            strict = true,
+            source = :file => eachindex(files),
+        ),
+    )
+
+    rows_per_file = zeros(Int, length(files))
+    for i in rates.file
+        rows_per_file[i] += 1
     end
-    tests = String.(split(lines[1], '\t'))
-    rates = parse.(Float64, split(lines[2], '\t'))
-    if length(tests) != length(rates)
-        msg = "$path has $(length(tests)) tests and $(length(rates)) rates"
+    short = findfirst(!=(1), rows_per_file)
+    if !isnothing(short)
+        msg = "$(files[short].path) is not a header and one line of rates"
         throw(ErrorException(msg))
     end
 
-    return tests, rates
-end
-
-"""One row per file and test; the files are read on all threads."""
-function read_all(files::Vector{RunFile})
-    rates = Vector{Tuple{Vector{String},Vector{Float64}}}(undef, length(files))
-    Threads.@threads for i in eachindex(files)
-        rates[i] = read_rates(files[i].path)
+    # A test missing from a file leaves that file's cell empty. The test
+    # missing from the fewest files names a file that lists other tests.
+    gaps = [count(ismissing, col) for col in eachcol(rates)]
+    if any(>(0), gaps)
+        j = argmin(i -> gaps[i] > 0 ? gaps[i] : typemax(Int), eachindex(gaps))
+        row = findfirst(ismissing, rates[!, j])
+        path = files[rates.file[row]].path
+        test = names(rates)[j]
+        throw(ErrorException("$path lists other tests than the rest: no $test"))
     end
 
-    rows = DataFrame(
-        metric = String[],
-        alpha = Float64[],
-        systems = Int[],
-        topics = Int[],
-        simulations = Int[],
-        step = Float64[],
-        run = String[],
-        test = String[],
-        rate = Float64[],
-    )
-    for (file, (tests, values)) in zip(files, rates)
-        for (test, rate) in zip(tests, values)
-            push!(
-                rows,
-                (
-                    file.metric,
-                    file.alpha,
-                    file.systems,
-                    file.topics,
-                    file.simulations,
-                    file.step,
-                    file.run,
-                    test,
-                    rate,
-                ),
-            )
-        end
-    end
+    grid = DataFrame([f => getfield.(files, f) for f in fieldnames(RunFile)])
+    grid.file = eachindex(files)
+    long = stack(rates, Not(:file); variable_name = :test, value_name = :rate)
+    rows = innerjoin(grid, long; on = :file)
 
-    return rows
+    return select(rows, Not([:file, :path]))
 end
 
 """The average of each test over the runs, in every cell and step."""
