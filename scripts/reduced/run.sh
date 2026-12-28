@@ -19,18 +19,21 @@ _systems=3,5,10
 _topics=10,30,50
 _es_step=0.005
 _es_bound=0.255
+_record_digits=8
 
-while getopts 'r:q:s:h' option; do
+while getopts 'r:q:s:Rh' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
         s) _seed=$OPTARG ;;
+        R) _records=true ;;
         h)
             cat <<EOF
-Usage: $0 -r RUNS -q QRELS [-s SEED]
+Usage: $0 -r RUNS -q QRELS [-s SEED] [-R]
  -r Directory of the gzipped run files
  -q Qrels file
  -s Base seed of the simulations (default: unseeded)
+ -R Write a record of every simulation (see README.md)
 EOF
             exit 0
             ;;
@@ -73,6 +76,8 @@ jq --null-input \
    --arg es_bound $_es_bound \
    --arg cpus $cpus \
    --arg seed "${_seed:-}" \
+   --arg records ${_records:-false} \
+   --arg record_digits $_record_digits \
    --arg qrels `sha256sum $_qrels | cut --delimiter=' ' --fields=1` \
    --rawfile runs $ROOT/data/trec8/run-urls.txt \
    '{
@@ -90,6 +95,9 @@ jq --null-input \
       },
       cpus: ($cpus | tonumber),
       seed: (if $seed == "" then null else $seed end),
+      records: ($records == "true"),
+      record_digits: (if $records == "true"
+                      then ($record_digits | tonumber) else null end),
       qrels_sha256: $qrels,
       runs: ($runs | split("\n") | map(select(. != "") | sub(".*/"; "")))
     }' \
@@ -110,6 +118,7 @@ docker run \
        -Des.step=$_es_step \
        -Des.bound=$_es_bound \
        ${_seed:+-Dseed=$_seed} \
+       ${_records:+-Drecords=true -Drecords.digits=$_record_digits} \
        -cp $jar org.irlab.ecir25.experiment.Main \
        -e simulation \
        -c trec8 \
