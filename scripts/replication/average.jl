@@ -106,11 +106,13 @@ function read_all(files::Vector{RunFile})
     # missing from the fewest files names a file that lists other tests.
     gaps = [count(ismissing, col) for col in eachcol(rates)]
     if any(>(0), gaps)
-        j = argmin(i -> gaps[i] > 0 ? gaps[i] : typemax(Int), eachindex(gaps))
-        row = findfirst(ismissing, rates[!, j])
+        i = argmin(x -> gaps[x] > 0 ? gaps[x] : typemax(Int), eachindex(gaps))
+        row = findfirst(ismissing, rates[!, i])
         path = files[rates.file[row]].path
-        test = names(rates)[j]
-        throw(ErrorException("$path lists other tests than the rest: no $test"))
+        test = names(rates)[i]
+        throw(ErrorException(
+            "$path lists other tests than the rest: no $test",
+        ))
     end
 
     grid = DataFrame([f => getfield.(files, f) for f in fieldnames(RunFile)])
