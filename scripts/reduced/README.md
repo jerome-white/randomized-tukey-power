@@ -1,7 +1,8 @@
 # Reduced simulation run
 
 ```bash
-./run.sh -r RUNS -q QRELS [-s SEED] [-R] [-T]
+./run.sh -r RUNS -q QRELS [-n S] [-m METRICS] [-y SYSTEMS] [-t TOPICS]
+         [-e STEP] [-b BOUND] [-s SEED] [-R] [-T]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -16,6 +17,10 @@ and the steps from the start.
   it against the recorded checksums and fetches nothing if it passes.
 - QRELS (`-q`) is the qrels file written by
   [../trec8/fetch-qrels.sh](../trec8/fetch-qrels.sh).
+- The grid: S (`-n`) simulations per run; METRICS (`-m`), SYSTEMS (`-y`)
+  and TOPICS (`-t`), comma-separated; the effect STEP (`-e`), with steps
+  run from 0 while at most BOUND (`-b`). Their defaults, at the top of the
+  script, are the replication's grid (below); `-h` shows them.
 - SEED (`-s`) is the base seed of the simulations. Each simulation's own
   generator is seeded from it and the simulation's metric, alpha, cell
   size, run, effect step and number, so a seeded run gives the same
@@ -58,17 +63,47 @@ simulation experiment. Each run writes a new folder,
   number of topics, one file per run and effect step;
 - `records/`, with `-R`: a record of every simulation; see "Records".
 
-The grid in the script is the one fixed in README section 8, "What
-counts as a replication": average precision; 3, 5 and 10 systems; 10, 30
-and 50 topics; all 51 effect steps; 16 simulations per run. That run was
-unseeded, so its committed folder is its only record; a seeded run can
-be made again.
+The grid's defaults are the replication's, fixed in README section 8,
+"What counts as a replication": average precision; 3, 5 and 10 systems;
+10, 30 and 50 topics; all 51 effect steps; 16 simulations per run. That
+run was unseeded, so its committed folder is its only record; a seeded
+run can be made again.
 
 `results/reduced` is a submodule: a private repository, because the
 per-run files name TREC runs (README section 8, "The replication
 data"). A run's folder is committed there, then the new submodule
 pointer here. Without access to it, the folder is empty after a clone
 and the runner still writes into it; its output then stays local.
+
+## The runs for #39 and #40
+
+The plan in README section 8, "Power at equal achieved error and per
+pair", fixes two runs (issue #48), each followed by the randomized
+Tukey HSD's p-values from the library and the check of its records.
+From the top of the repository, with the runs and qrels fetched as in
+"From a fresh clone":
+
+```bash
+# Run A, for power: steps 0 to 0.15, 16 simulations per run.
+./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -n 16 -b 0.155 -s 1 -R -T
+# Run B, for the thresholds: step 0 only, 128 simulations per run.
+./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -n 128 -b 0 -s 3 -R -T
+```
+
+then, for each run's folder RUN,
+
+```bash
+julia --project=. --threads=auto scripts/records/tukey.jl \
+    --run RUN --trials 100000 --seed SEED
+julia --project=. scripts/records/check.jl --run RUN
+```
+
+with SEED 2 for run A and 4 for run B. The seeds are arbitrary, and
+fixed here before the runs. A bound of 0.155 runs the steps to 0.15,
+since the authors' loop adds the step repeatedly and overshoots 0.15
+(issue #18).
 
 ## Records
 
