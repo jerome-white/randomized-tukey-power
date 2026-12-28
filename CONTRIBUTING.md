@@ -34,10 +34,12 @@ These rules apply to every contributor, human or agent:
   documentation: `git blame` should answer "why is it like this".
 - **The maintainer merges.** Do not push to `master`, and do not merge your
   own pull request.
-- **Issues are grouped into families.** A larger thread of work is a parent
-  issue, and the issues that carry it out are its sub-issues. Open a
-  sub-issue under the parent it belongs to, and say in its text how it
-  contributes to the parent.
+- **Issues are grouped by goal.** A goal is a parent issue, labelled
+  `goal`, and the issues that lead to it are its sub-issues; it closes
+  when they are done. Open a sub-issue under the goal it belongs to, and
+  say in its text how it contributes. Label each issue with the kinds of
+  work it involves (`protocol`, `data`, `methods`, `experiments`,
+  `reporting`, `infrastructure`, `upstream`).
 
 ## Style
 

@@ -10,7 +10,7 @@ agent, and also to teach the background to its maintainer. If a section
 here disagrees with a result, the section is wrong and gets edited.
 
 How to contribute is in [CONTRIBUTING.md](CONTRIBUTING.md). The plan is a
-set of issues grouped into families; see [The plan](#7-the-plan).
+set of goals, each an issue with sub-issues; see [The plan](#7-the-plan).
 
 ## How to read the status labels
 
@@ -428,59 +428,70 @@ procedure.
 
 ## 7. The plan
 
-The plan is a set of issues, grouped into families. A family is a parent
-issue; its sub-issues carry it out. Families, in order:
+The plan is a set of goals. A goal is a parent issue, labelled `goal`;
+its sub-issues lead to it, and it closes when they are done. Each issue
+is also labelled with the kinds of work it involves: `protocol` (the
+questions, metrics and decision rules, fixed before experiments),
+`data`, `methods`, `experiments`, `reporting`, `infrastructure` and
+`upstream`. A goal's sub-issues are opened when it is taken up, and the
+first fixes its plan before any run (section 8, principle 9).
 
-- **A. Protocol** ([#9][9]): the questions, hypotheses, metric definitions and
-  the rule for deciding what counts as a win, written down before experiments.
-- **B. Simulated data** ([#10][10]): a generative model (topic effect, system
-  effect, bounded and skewed noise, unequal variances), null structures (global,
-  mixed, exactly-equal groups), seeds shared across methods, and checks of the
-  generator itself.
-- **C. Methods** ([#11][11]): each method behind one common interface.
-  Single-step randomized Tukey HSD (through the library), Wilcoxon with
-  Benjamini-Hochberg, paired t-test with Holm, per-pair permutation with
-  Benjamini-Hochberg, step-down maxT, studentized randomized Tukey HSD. The
-  methods are crossed so that the statistic {mean, studentized mean, rank} and
-  the correction {none, Bonferroni, Holm, Benjamini-Hochberg, max-range
-  permutation, step-down} vary separately, because the paper changes both at
-  once.
-- **D. Experiments** ([#12][12]): first a replication of the published setup;
-  then calibration of error rates under global and mixed nulls; then power
-  against effect size, number of topics and number of systems; then the
-  comparison at equal achieved error.
-- **E. Visualization and reporting** ([#13][13]): error-power curves, tables,
-  and a written summary of results.
-- **F. Infrastructure** ([#14][14]): Julia project layout, reproducibility, and
-  run scripts for long jobs.
-- **G. Upstream** ([#15][15]): proposals back to RandomizedTukeyHSD.jl for
-  anything that earns its place.
+The goals, in a suggested order:
 
-Two items come from reading the authors' code (section 12):
+1. **Replicate the published results** ([#38][38]). Partly replicated
+   (section 8, "The verdict reached"). Its open sub-issue, #31, waits on
+   the project's target.
+2. **Compare the tests at equal achieved error** ([#39][39]).
+3. **Measure power per pair and for any pair, not only complete power**
+   ([#40][40]).
+4. **Test error control when some systems are equal and others are not**
+   ([#41][41]).
+5. **Simulate systems with realistic gaps between them** ([#42][42]).
+6. **Find a variant of the randomized Tukey HSD that recovers power**
+   ([#43][43]).
+7. **Give researchers guidance on which test to use** ([#44][44]).
 
-- Part of family C is a cross-check of their Java implementation of the
-  randomized Tukey HSD against the library on one score matrix. The
-  p-values should agree within Monte Carlo error.
-- Part of family B is the authors' equally spaced systems as one
-  scenario, next to clustered and unevenly spaced systems, to test section
-  4, item 6. Their model is written down in
+Goals 2 and 3 ask whether the paper's way of measuring made the test
+look worse than it is, and need little new code. Goals 4 and 5 need a
+generator of our own. Goal 6 needs statistical work as well as code.
+Goal 7 draws on the rest.
+
+What the later goals share:
+
+- **A generator** (goals 4 and 5): topic effect, system effect, bounded
+  and skewed noise, unequal variances, null structures (global, mixed,
+  exactly-equal groups), seeds shared across methods, and checks of the
+  generator itself. The authors' equally spaced systems are one scenario,
+  next to clustered and unevenly spaced systems, to test section 4,
+  item 6. Their model is written down in
   [docs/authors-model.md](docs/authors-model.md), with what our generator
   needs in order to include it.
+- **Methods behind one common interface** (goals 2 to 6): single-step
+  randomized Tukey HSD (through the library), Wilcoxon with
+  Benjamini-Hochberg, paired t-test with Holm, per-pair permutation with
+  Benjamini-Hochberg, step-down maxT, studentized randomized Tukey HSD.
+  The methods are crossed so that the statistic {mean, studentized mean,
+  rank} and the correction {none, Bonferroni, Holm, Benjamini-Hochberg,
+  max-range permutation, step-down} vary separately, because the paper
+  changes both at once. Anything that earns its place is proposed back
+  to RandomizedTukeyHSD.jl (`upstream`).
 
-[9]: https://github.com/jerome-white/randomized-tukey-power/issues/9
-[10]: https://github.com/jerome-white/randomized-tukey-power/issues/10
-[11]: https://github.com/jerome-white/randomized-tukey-power/issues/11
-[12]: https://github.com/jerome-white/randomized-tukey-power/issues/12
-[13]: https://github.com/jerome-white/randomized-tukey-power/issues/13
-[14]: https://github.com/jerome-white/randomized-tukey-power/issues/14
-[15]: https://github.com/jerome-white/randomized-tukey-power/issues/15
+[38]: https://github.com/jerome-white/randomized-tukey-power/issues/38
+[39]: https://github.com/jerome-white/randomized-tukey-power/issues/39
+[40]: https://github.com/jerome-white/randomized-tukey-power/issues/40
+[41]: https://github.com/jerome-white/randomized-tukey-power/issues/41
+[42]: https://github.com/jerome-white/randomized-tukey-power/issues/42
+[43]: https://github.com/jerome-white/randomized-tukey-power/issues/43
+[44]: https://github.com/jerome-white/randomized-tukey-power/issues/44
 
 Replication comes first. If the published numbers cannot be reproduced,
 nothing downstream can be trusted. Their experiments are unseeded
 (`new Random()` and `ThreadLocalRandom`), so the replication matches their
 curves statistically; it cannot match them draw for draw. Their code
 sets 1,000 simulated datasets and 100,000 permutations per dataset, so a
-reduced version is run first, by the maintainer.
+reduced version was run, by the maintainer. Before the reorganization of
+issue #37 the plan was grouped by kind of work, in seven families (#9 to
+#15), now closed; the kinds of work are the labels above.
 
 ## 8. Experimental design
 
@@ -843,6 +854,7 @@ run), are on that pull request's branch, which GitHub keeps
 | 2026-12-23 | Keep the TREC-8 runs out of the repository (#17).             |
 | 2026-12-27 | Keep named per-run output in a private submodule (#18).       |
 | 2026-12-28 | Replication partly replicated: ANOVA's FWER (#20, #31).       |
+| 2026-12-28 | Organize issues by goal; kinds of work are labels (#37).      |
 
 ## 11. Glossary
 
