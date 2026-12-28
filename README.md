@@ -920,10 +920,24 @@ these are the paper's two scenarios.
 
 The calibration. Each test's threshold, in each cell size, is the
 largest observed value of its smallest adjusted p-value at which its
-FWER in run B is at most 0.05. P-values can tie (the randomized Tukey
-HSD's come in steps of 1/100,000), so a plain 5% quantile could give an
-FWER above 0.05. The FWER a test achieves in run B at its threshold is
-reported with it, and may be below 0.05.
+FWER in run B is at most 0.05. P-values can tie, so a plain 5% quantile
+could give an FWER above 0.05. The case that matters is the Wilcoxon
+test at 10 topics: its statistic takes at most 56 values, so it has at
+most 28 distinct p-values, the smallest about 0.0051 [reasoned: the
+normal approximation the authors' code uses, `UnadjustedWilcoxon.java`
+at `e6bcc5c`], and with Bonferroni, Holm and BY at 10 systems and 10
+topics its FWER at alpha is 0 [verified:
+`results/replication/averages.csv`]. The randomized Tukey HSD's steps of
+1/100,000 are negligible beside it. Two rules follow:
+
+- If no observed value gives an FWER of at most 0.05 in run B, the test
+  has no threshold in that cell size: it rejects nothing there, and the
+  cell is reported as not calibratable and is not judged at the
+  calibrated threshold.
+- The FWER a test achieves in run B at its threshold is reported with
+  it. If it is below 0.04, the test is not at equal achieved error, so
+  its comparisons at the calibrated threshold are reported but do not
+  count toward any verdict of question 2.
 
 The Monte Carlo error of a measure is the standard deviation of its
 value over simulations, divided by `sqrt(N)`; for a share of
