@@ -878,8 +878,16 @@ their simulation writes, for every simulation (issue #48):
   computed. Later work can apply other tests to the same data, such as
   the variants of #43;
 - the raw p-value of every pair, labelled by the pair's two systems,
-  from the four base tests: the t-test, the Wilcoxon test, the
-  randomized Tukey HSD and ANOVA with Tukey.
+  from the t-test, the Wilcoxon test and ANOVA with Tukey.
+
+The randomized Tukey HSD's p-values come from RandomizedTukeyHSD.jl,
+computed from the recorded score matrices with 100,000 permutations and
+a seed per simulation (`scripts/records/tukey.jl`, issue #56), not from
+the authors' Java, which the runs skip. The two implementations agree:
+on one matrix within Monte Carlo error (issue #19), and over the 384
+simulations of a small grid, 34 of 17,280 pairs beyond three errors,
+about as many as chance gives (issue #56). Amended on 2026-12-29, before
+either run.
 
 The corrections are applied afterwards, as adjusted p-values:
 Bonferroni, Holm, Benjamini-Hochberg and Benjamini-Yekutieli, each on
