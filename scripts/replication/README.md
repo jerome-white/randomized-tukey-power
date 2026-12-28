@@ -42,3 +42,39 @@ if a file is not a header and one line of rates or lists other tests
 than the rest; it stops if a rate is not a number; and it stops if the
 averages do not all rest on the same number of runs, which is how a
 missing file shows.
+
+# Judging the claims
+
+```bash
+julia --project=. scripts/replication/judge.jl \
+    --averages results/replication/averages.csv \
+    --margin 3 --max-step 0.15 --power 0.1 --gap 0.1
+```
+
+Applies the five claims of README section 8, "What counts as a
+replication", to the averages, by the rules in "How each claim is
+decided" there; the options are the values the claims name. Claims 1
+and 2 are judged at step 0, claims 3 to 5 on the steps above 0 up to
+`--max-step`.
+
+The output, on standard output, is one CSV line per check of a claim in
+a cell: the claim, the number of systems and topics, the step, what is
+compared (`subject`), the difference found (`value`), the margin it is
+held to (`bound`, the margin times the Monte Carlo error), whether the
+claim holds there, and, for claim 3, whether it is reversed. Each claim
+reads `value` against `bound` its own way:
+
+1. `value` is the randomized Tukey HSD's FWER minus alpha; holds if its
+   size is at most `bound`.
+2. `value` is how far the rate is on the claimed side of alpha; holds if
+   it is more than `bound`.
+3. `value` is the randomized Tukey HSD's power minus the other test's,
+   checked where either exceeds `--power`; holds if at most `bound`. The
+   last line, the gap at 3 systems, 50 topics and the largest step, holds
+   if `--gap` minus the gap is at most `bound`.
+4. `value` is the power minus `--power`; holds if at most `bound`.
+5. `value` is the power at 10 topics minus that at 50; holds if at most
+   `bound`.
+
+The number of checks, how many failed, and the verdict go to standard
+error.
