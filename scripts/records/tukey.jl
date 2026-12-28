@@ -49,9 +49,9 @@ function seed_for(base::UInt64, record)
         record["simulation"],
     )
     digest = sha256(name)
-    iterpretation = reinterpret(UInt64, digest[1:8])
+    interpretation = reinterpret(UInt64, digest[1:8])
 
-    return iterpretation[1]
+    return interpretation[1]
 end
 
 """The randomized Tukey HSD's p-value for each pair of a record's
