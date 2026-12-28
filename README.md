@@ -818,6 +818,99 @@ run), are on that pull request's branch, which GitHub keeps
 [verified: both reachable from `pull/28/head`], and are fetched with
 `git fetch origin pull/28/head`.
 
+### Power at equal achieved error and per pair
+
+Issues #39 and #40 ask whether the paper's way of measuring power made
+the randomized Tukey HSD look worse than it is. They keep the authors'
+simulation, data, tests and grid, and change only the measurement, so
+that any difference is the measurement's. This subsection fixes their
+plan before the run (issue #47).
+
+The questions:
+
+1. **Per pair and any pair** (#40). The paper reports complete power
+   only (section 2, "Ways to count power across many pairs"). With
+   per-pair and with any-pair power, is the randomized Tukey HSD still
+   below Wilcoxon with Benjamini-Hochberg and the t-test with
+   Bonferroni, the two tests of claim 3? And at 5 and 10 systems, is its
+   power still near zero, as claim 4 has it for complete power?
+2. **Equal achieved error** (#39). The paper compares every test at
+   alpha = 0.05, but their error rates differ (Figure 1). When each
+   test's threshold is set so that its FWER at step 0 is 0.05 in each
+   cell size, is the randomized Tukey HSD's power still below those two
+   tests', by each of the three measures?
+
+The data. The authors' corrections return a decision at alpha, not an
+adjusted p-value [verified: read, `BonferroniCorrection.java`,
+`HolmCorrection.java`, `BHCorrection.java` at `e6bcc5c`], so a patch to
+their simulation writes, for every simulation, the raw p-value of every
+pair from the four base tests: the t-test, the Wilcoxon test, the
+randomized Tukey HSD and ANOVA with Tukey (issue #48). The corrections
+are applied afterwards, as adjusted p-values: Bonferroni, Holm,
+Benjamini-Hochberg and Benjamini-Yekutieli, each on the t-test and on
+the Wilcoxon test. A test rejects a pair when its adjusted p-value is at
+most the threshold. At alpha = 0.05 this must give back, simulation for
+simulation, the authors' own rates in the per-run files of the same
+run; the analysis does not start until it does.
+
+Two runs, on the replication's grid (average precision; 3, 5 and 10
+systems; 10, 30 and 50 topics; all 129 runs):
+
+- **Run A, for power**: steps 0 to 0.15, the range Figure 2 shows, at
+  `S = 16`, so `N = 2,064` per cell. Steps past 0.15 are left out: the
+  authors' effect model breaks down near 0.25 at 10 systems (section 8,
+  "Past the plotted steps").
+- **Run B, for the thresholds**: step 0 only, at `S = 128`, so
+  `N = 16,512` per cell size. A threshold is a 5% quantile; at
+  `N = 2,064` it would rest on about 100 simulations in the tail, at
+  `N = 16,512` on about 825. Taking the thresholds from one run and the
+  power from the other keeps the error of the one out of the other.
+
+The measures, for each test and cell, from the share of simulations in
+which the test does something at threshold `t`:
+
+- the FWER at step 0: at least one pair rejected;
+- complete power at steps above 0: every pair rejected;
+- any-pair power: at least one pair rejected;
+- per-pair power: the mean, over simulations, of the share of pairs
+  rejected.
+
+At step 0 every null hypothesis is true and at the other steps every one
+is false ([docs/authors-model.md](docs/authors-model.md), section 3),
+so these are the paper's two scenarios. Each test's calibrated threshold, in each cell
+size, is the 5% quantile of its smallest adjusted p-value over run B's
+simulations: the largest `t` at which its FWER in run B is at most
+0.05.
+
+The Monte Carlo error of a measure is the standard deviation of its
+value over simulations, divided by `sqrt(N)`; for a share of
+simulations this is the binomial error used for the replication. Two
+tests are compared on the same simulations, so the error of their
+difference is that of the per-simulation difference, which allows for
+their correlation.
+
+The decision rules. Each question compares the randomized Tukey HSD
+with each of the two tests, in each cell where either power exceeds 0.1
+and at each step from 0.005 to 0.15, by three Monte Carlo errors of the
+difference:
+
+- **below** if the randomized Tukey HSD is lower by more than three
+  errors; **above** if higher by more than three; **level** otherwise.
+- For a measure and a threshold (alpha or calibrated), the paper's
+  ordering **holds** if every comparison is below, **is overturned** if
+  any is above, and is **mixed** otherwise. The counts of each are
+  reported by cell size.
+- Question 1's second part holds if, at 5 and 10 systems, the randomized
+  Tukey HSD's per-pair power is not above 0.1 by more than three errors
+  at any step.
+- As a check of the calibration, each test's FWER at its calibrated
+  threshold in run A should be 0.05 within three errors in each cell
+  size. A failure is reported; it does not stop the analysis.
+
+These are findings about the paper's measurement, reported beside the
+replication's verdict; they do not change it. Recorded on 2026-12-28,
+before either run.
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
