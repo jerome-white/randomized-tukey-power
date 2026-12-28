@@ -115,8 +115,10 @@ function read_all(files::Vector{RunFile})
         ))
     end
 
-    grid = DataFrame([f => getfield.(files, f) for f in fieldnames(RunFile)])
-    grid.file = eachindex(files)
+    cols = [x => [getfield(y, x) for y in files] for x in fieldnames(RunFile)]
+    push!(cols, :file => collect(eachindex(files)))
+    grid = DataFrame(cols)
+
     long = stack(rates, Not(:file); variable_name = :test, value_name = :rate)
     rows = innerjoin(grid, long; on = :file)
 
@@ -139,12 +141,11 @@ function average(rows::DataFrame)
         throw(ErrorException(msg))
     end
 
-    averages.n = averages.runs .* averages.simulations
-    p = averages.mean
-    averages.mc_error = sqrt.(p .* (1 .- p) ./ averages.n)
-    sort!(averages, by)
-
-    return averages
+    return transform(
+        averages,
+        [:runs, :simulations] => ((r, s) -> r .* s) => :n,
+        [:mean, :n] => ((m, n) -> sqrt.(m .* (1 .- m) ./ n)) => :mc_error,
+    )
 end
 
 function write_csv_stdout(averages::DataFrame)
