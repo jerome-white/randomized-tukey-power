@@ -663,7 +663,13 @@ with steps 0 to 0.15 judged. 339 of the 340 checks hold
 [verified: `results/replication/checks.csv`]:
 
 - Claim 1 holds in all 9 cells: the randomized Tukey HSD's FWER is
-  within 0.0093 of 0.05, inside the margin of 0.0144.
+  within 0.0093 of 0.05, inside the margin of 0.0144. Its bars in
+  Figure 1 vary where the paper's sit at 0.05: at N = 2,064 the Monte
+  Carlo error near 0.05 is about 0.0048, against about 0.0006 for the
+  paper's 129,000 simulations, and the nine bars lie within two errors
+  of 0.05, four above and five below. That is the spread expected if the
+  rate is 0.05 in every cell [reasoned; checked after the verdict, not
+  part of it].
 - Claim 2 holds for Bonferroni and Holm on the t-test at 10 topics, and
   fails for ANOVA with Tukey at 3 systems and 50 topics: its FWER is
   0.0373, below 0.05, where the claim has it above. It is below 0.05 in
