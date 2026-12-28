@@ -591,11 +591,57 @@ The claims, each judged in every cell that is run:
    5 and 10 systems claim 4 puts both values near zero, where their order
    is decided by chance.
 
+#### The effect steps judged
+
+Figure 2 shows steps up to 0.15 only [verified: its axes read 0.05,
+0.10, 0.15; `plot-simulation-power.py` at `e6bcc5c` plots steps 0.005
+to 0.15], although their simulation, and the reduced run, go to
+0.25. The claims are about what the paper shows, so claims 3 to 5, on
+Figure 2, are judged on steps 0.005 to 0.15, and "the largest effect
+step" is 0.15; claims 1 and 2, on Figure 1, are at step 0. The steps
+from 0.155 to 0.25 are averaged and published like the others but do
+not decide the verdict; whether the trends hold there is a separate
+question (issue #29). Recorded on 2026-12-28, before any average was
+computed; corrected the same day, before any claim was judged, from
+"claims 2 to 5" and "claim 1 is at step 0", which put claim 2, an
+error rate, on steps where the rates are power.
+
+#### How each claim is decided
+
 The margin is three Monte Carlo errors because each claim is judged in
 several cells. A rate that is exactly right falls outside two errors with
 probability 0.046, and in at least one of the 9 cells of Figure 1 with
 probability `1 - (1 - 0.046)^9 = 0.34`; outside three errors, 0.0027 and
 0.024 [reasoned: normal approximation to the binomial].
+
+The wording above leaves some choices open; they are fixed here,
+before any claim is judged. A "cell" is a number of systems, a number
+of topics and an effect step. With `N` the simulations behind a rate,
+the error of a rate `p` is `sqrt(p (1 - p) / N)`.
+
+- A rate is compared with a fixed value `v` (0.05, 0.1) using the error
+  at `v`, since the margin's probabilities above are those of a rate
+  whose true value is `v`.
+- Two rates are compared using the error of their difference,
+  `sqrt(e1^2 + e2^2)`, with each error at its own rate. This treats them
+  as independent; they come from the same simulations and are likely
+  positively correlated, so the error is overstated and the comparison
+  leans toward the paper [reasoned].
+- A claim stated "by more than three Monte Carlo errors" (claim 2) holds
+  only if the data show it by that margin. Any other claim holds unless
+  the data contradict it by more than three errors:
+  - claim 1 fails if the rate is more than three errors from 0.05
+  - claim 3 fails in a cell where either power exceeds 0.1 and the
+    randomized Tukey HSD's is above the other's by more than three
+    errors, and its gap fails if the gap is below 0.1 by more than
+    three errors
+  - claim 4 fails if the power is above 0.1 by more than three errors
+  - claim 5 fails if the power at 10 topics is above that at 50 by
+    more than three errors.
+- Claim 3 is "reversed" in a cell where it fails and both powers exceed
+  0.1.
+
+#### The verdict
 
 The verdict is one of three, written in the decision log with the cells it
 covers:
@@ -609,6 +655,33 @@ covers:
 
 A partly replicated or not replicated verdict is a result about the
 published code or about this setup, and each leads to its own issue.
+
+#### The verdict reached
+
+**Partly replicated** (issue #20, 2026-12-28). All 9 cell sizes were run,
+with steps 0 to 0.15 judged. 339 of the 340 checks hold
+[verified: `results/replication/checks.csv`]:
+
+- Claim 1 holds in all 9 cells: the randomized Tukey HSD's FWER is
+  within 0.0093 of 0.05, inside the margin of 0.0144. Its bars in
+  Figure 1 vary where the paper's sit at 0.05: at N = 2,064 the Monte
+  Carlo error near 0.05 is about 0.0048, against about 0.0006 for the
+  paper's 129,000 simulations, and the nine bars lie within two errors
+  of 0.05, four above and five below. That is the spread expected if the
+  rate is 0.05 in every cell [reasoned; checked after the verdict, not
+  part of it].
+- Claim 2 holds for Bonferroni and Holm on the t-test at 10 topics, and
+  fails for ANOVA with Tukey at 3 systems and 50 topics: its FWER is
+  0.0373, below 0.05, where the claim has it above. It is below 0.05 in
+  all 9 cell sizes (`results/replication/averages.csv`, step 0). Why is
+  issue #31.
+- Claims 3, 4 and 5 hold in every cell judged.
+
+The averages were made by `scripts/replication/average.jl` at `03a2e1b`
+from the reduced run `20261226-152647` (private submodule at
+`5fa1b79`), and the checks by `scripts/replication/judge.jl` at
+`7c74ed2`, with the commands in `scripts/replication/README.md`
+(`--margin 3 --max-step 0.15 --power 0.1 --gap 0.1`).
 
 ### The replication data
 
@@ -721,6 +794,7 @@ Query experiment would need, is left until that work starts.
 | 2026-11-14 | Use the authors' Java code as the replication baseline (#7).  |
 | 2026-12-23 | Keep the TREC-8 runs out of the repository (#17).             |
 | 2026-12-27 | Keep named per-run output in a private submodule (#18).       |
+| 2026-12-28 | Replication partly replicated: ANOVA's FWER (#20, #31).       |
 
 ## 11. Glossary
 
