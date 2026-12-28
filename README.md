@@ -656,6 +656,27 @@ covers:
 A partly replicated or not replicated verdict is a result about the
 published code or about this setup, and each leads to its own issue.
 
+#### The verdict reached
+
+**Partly replicated** (issue #20, 2026-12-28). All 9 cell sizes were run,
+with steps 0 to 0.15 judged. 339 of the 340 checks hold
+[verified: `results/replication/checks.csv`]:
+
+- Claim 1 holds in all 9 cells: the randomized Tukey HSD's FWER is
+  within 0.0093 of 0.05, inside the margin of 0.0144.
+- Claim 2 holds for Bonferroni and Holm on the t-test at 10 topics, and
+  fails for ANOVA with Tukey at 3 systems and 50 topics: its FWER is
+  0.0373, below 0.05, where the claim has it above. It is below 0.05 in
+  all 9 cell sizes (`results/replication/averages.csv`, step 0). Why is
+  issue #31.
+- Claims 3, 4 and 5 hold in every cell judged.
+
+The averages were made by `scripts/replication/average.jl` at `03a2e1b`
+from the reduced run `20261226-152647` (private submodule at
+`5fa1b79`), and the checks by `scripts/replication/judge.jl` at
+`7c74ed2`, with the commands in `scripts/replication/README.md`
+(`--margin 3 --max-step 0.15 --power 0.1 --gap 0.1`).
+
 ### The replication data
 
 The authors' code reads two inputs: a directory of TREC run files (`-r`)
@@ -767,6 +788,7 @@ Query experiment would need, is left until that work starts.
 | 2026-11-14 | Use the authors' Java code as the replication baseline (#7).  |
 | 2026-12-23 | Keep the TREC-8 runs out of the repository (#17).             |
 | 2026-12-27 | Keep named per-run output in a private submodule (#18).       |
+| 2026-12-28 | Replication partly replicated: ANOVA's FWER (#20, #31).       |
 
 ## 11. Glossary
 
