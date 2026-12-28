@@ -52,11 +52,8 @@ end
 """The authors' decision from a number of rejections (`computeMetric`):
 at step 0 whether any was rejected, at other steps whether all were."""
 function decision(n, m, step)
-    if step == 0
-        return Int(n > 0)
-    end
-
-    return Int(n == m)
+    result = step == 0 ? n > 0 : n == m
+    return Int(result)
 end
 
 """Our decision for each of the authors' twelve tests, from a record's
@@ -122,7 +119,7 @@ function rates(run::AbstractString, record, systems, topics)
     tests = split(lines[1], '\t')
     observed = parse.(Float64, split(lines[2], '\t'))
 
-    return Dict(String(t) => v for (t, v) in zip(tests, observed))
+    return Dict(String(k) => v for (k, v) in zip(tests, observed))
 end
 
 function main(run::AbstractString)
@@ -169,21 +166,22 @@ function main(run::AbstractString)
         topics = length(record["topics"])
         expected = rates(run, record, systems, topics)
         for (test, rejections) in total
-            if test == "simulations"
-                continue
-            end
-            compared += 1
-            mean = rejections / total["simulations"]
-            if abs(mean - expected[test]) > 1e-12
-                differing += 1
-                @warn "rate differs" key test mean expected[test]
+            if test != "simulations"
+                compared += 1
+                mean = rejections / total["simulations"]
+                if abs(mean - expected[test]) > 1e-12
+                    differing += 1
+                    @warn "rate differs" key test mean expected[test]
+                end
             end
         end
     end
 
     msg =
-        "$records records, $disagreements decisions not reproduced; " *
-        "$compared rates compared, $differing differ"
+        "$records records, " *
+        "$disagreements decisions not reproduced; " *
+        "$compared rates compared, " *
+        "$differing differ"
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
         @info msg
     end
