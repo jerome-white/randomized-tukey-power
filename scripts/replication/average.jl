@@ -46,28 +46,32 @@ function list_files(run::AbstractString)
     files = RunFile[]
     for folder in readdir(run)
         m = match(cell_folder, folder)
-        isnothing(m) && continue
-        for name in readdir(joinpath(run, folder))
-            f = match(run_file, name)
-            if isnothing(f)
-                throw(ErrorException("unexpected file $folder/$name"))
+        if !isnothing(m)
+            for name in readdir(joinpath(run, folder))
+                f = match(run_file, name)
+                if isnothing(f)
+                    throw(ErrorException("unexpected file $folder/$name"))
+                end
+                push!(
+                    files,
+                    RunFile(;
+                        metric = m[:metric],
+                        alpha = parse(Float64, m[:alpha]),
+                        systems = parse(Int, m[:systems]),
+                        topics = parse(Int, m[:topics]),
+                        simulations = parse(Int, m[:simulations]),
+                        step = parse(Float64, f[:step]),
+                        run = f[:run],
+                        path = joinpath(run, folder, name),
+                    ),
+                )
             end
-            push!(
-                files,
-                RunFile(;
-                    metric = m[:metric],
-                    alpha = parse(Float64, m[:alpha]),
-                    systems = parse(Int, m[:systems]),
-                    topics = parse(Int, m[:topics]),
-                    simulations = parse(Int, m[:simulations]),
-                    step = parse(Float64, f[:step]),
-                    run = f[:run],
-                    path = joinpath(run, folder, name),
-                ),
-            )
         end
     end
-    isempty(files) && throw(ErrorException("no per-run files in $run"))
+
+    if isempty(files)
+        throw(ErrorException("no per-run files in $run"))
+    end
 
     return files
 end
