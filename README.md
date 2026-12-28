@@ -875,12 +875,11 @@ which the test does something at threshold `t`:
 - per-pair power: the mean, over simulations, of the share of pairs
   rejected.
 
-At step 0 every null hypothesis is true and at the other steps every one
-is false ([docs/authors-model.md](docs/authors-model.md), section 3),
-so these are the paper's two scenarios. Each test's calibrated threshold, in each cell
-size, is the 5% quantile of its smallest adjusted p-value over run B's
-simulations: the largest `t` at which its FWER in run B is at most
-0.05.
+At step 0 every null hypothesis is true and at the other steps every one is
+false ([docs/authors-model.md](docs/authors-model.md), section 3), so these are
+the paper's two scenarios. Each test's calibrated threshold, in each cell size,
+is the 5% quantile of its smallest adjusted p-value over run B's simulations:
+the largest `t` at which its FWER in run B is at most 0.05.
 
 The Monte Carlo error of a measure is the standard deviation of its
 value over simulations, divided by `sqrt(N)`; for a share of
