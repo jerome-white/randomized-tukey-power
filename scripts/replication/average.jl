@@ -34,8 +34,11 @@ end
 function list_files(run::AbstractString)
     # The names the authors' code gives its folders and files.
     cell_folder = Regex(
-        "^logreg_[^_]+_alpha-(?<alpha>[0-9.]+)_(?<metric>[^_]+)" *
-        "_systems-(?<systems>\\d+)_topics-(?<topics>\\d+)" *
+        "^logreg_[^_]+" *
+        "_alpha-(?<alpha>[0-9.]+)" *
+        "_(?<metric>[^_]+)" *
+        "_systems-(?<systems>\\d+)" *
+        "_topics-(?<topics>\\d+)" *
         "_sims_(?<simulations>\\d+)\$",
     )
     run_file = r"^(?<run>.+)-es-(?<step>[0-9.]+)\.tsv$"
