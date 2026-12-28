@@ -689,6 +689,40 @@ from the reduced run `20261226-152647` (private submodule at
 `7c74ed2`, with the commands in `scripts/replication/README.md`
 (`--margin 3 --max-step 0.15 --power 0.1 --gap 0.1`).
 
+#### Past the plotted steps
+
+Issue #29 asked, before any average was computed, whether the trends
+hold on steps 0.155 to 0.25, past the 0.15 that Figure 2 shows. These
+are findings, not part of the verdict [verified:
+`results/replication/beyond.csv`, made by
+`scripts/replication/beyond.jl` with the command in
+`scripts/replication/README.md`]:
+
+- Claim 3's ordering holds at every step where either power exceeds
+  0.1 (257 checks): the randomized Tukey HSD is never above Wilcoxon
+  with BH or the t-test with Bonferroni.
+- Claim 4 holds: at 5 and 10 systems the randomized Tukey HSD's
+  complete power is 0 at every step up to 0.25.
+- The curves do not all keep rising. 16 of 2,052 steps show a fall of
+  more than three errors, all at 10 systems with 30 or 50 topics, all
+  in Wilcoxon tests, at steps 0.23 to 0.245. Wilcoxon with Bonferroni
+  at 10 systems and 50 topics falls from 0.511 at step 0.205 to 0.252 at
+  0.245, then rises to 0.702 at 0.25.
+
+A likely cause is the authors' effect model, not the tests. The
+simulated system at position `i` has its fitted weights scaled by
+`p = 1 + i * step`, or divided by it [verified: read,
+`SystemModel.java` and `ProbabilityModel.java` at `e6bcc5c`]. With 10
+systems `i` runs from -4 to 5, so `p` for the lowest system is
+`1 - 4 * step`, which reaches 0 at step 0.25: the model leaves its
+range as the step nears 0.25, and at their last step,
+0.2500000000000001, `p` is -4.4e-16 [verified: computed]. With 3 and 5
+systems `p` stays above 0 up to 0.25 [reasoned: from the same code],
+and their curves show no fall [verified: `beyond.csv`]. That the
+breakdown causes the falls is reasoned, not shown. So past 0.15 the
+trends the paper reports hold, except where the simulation itself
+breaks down, at 10 systems near 0.25.
+
 ### The replication data
 
 The authors' code reads two inputs: a directory of TREC run files (`-r`)
