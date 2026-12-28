@@ -1,7 +1,7 @@
 # Reduced simulation run
 
 ```bash
-./run.sh -r RUNS -q QRELS [-j JOBS] [-s SEED]
+./run.sh -r RUNS -q QRELS [-s SEED]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -16,12 +16,10 @@ and the steps from the start.
   it against the recorded checksums and fetches nothing if it passes.
 - QRELS (`-q`) is the qrels file written by
   [../trec8/fetch-qrels.sh](../trec8/fetch-qrels.sh).
-- JOBS (`-j`) is the number of containers run at once; see "Running in
-  parallel" below.
 - SEED (`-s`) is the base seed of the simulations. Each simulation's own
   generator is seeded from it and the simulation's metric, alpha, cell
   size, run, effect step and number, so a seeded run gives the same
-  output whatever the number of containers or threads. Without it the
+  output whatever the number of threads. Without it the
   simulations are unseeded, as in the authors' code.
 
 All 129 runs named in
@@ -41,12 +39,13 @@ simulation experiment. Each run writes a new folder,
 `results/reduced/YYYYMMDD-HHMMSS`, holding:
 
 - `run.json`: the record of the run: start time (`start`), commit,
-  image, Java version, the grid, the number of containers (`jobs`) and
-  of CPUs Docker reported (`cpus`), the base seed (`seed`, a string, or
-  null when unseeded), the qrels' SHA-256, the run files
-  used (`runs`), and the end time (`end`), which a run that fails or is
-  stopped never writes;
-- `log.N`: the authors' own log from container N, with its timestamps;
+  image, Java version, the grid, the number of CPUs Docker reported
+  (`cpus`) and, in runs made with several containers, their number
+  (`jobs`), the base seed (`seed`, a string, or null when unseeded), the
+  qrels' SHA-256, the run files used (`runs`), and the end time (`end`),
+  which a run that fails or is stopped never writes;
+- `log`: the authors' own log, with its timestamps (`log.N`, one per
+  container, in runs made with several containers);
 - `logreg_*`: their output, one folder per metric, number of systems and
   number of topics, one file per run and effect step.
 
@@ -64,31 +63,19 @@ and the runner still writes into it; its output then stays local.
 
 ## Running in parallel
 
-The authors' code works through the grid one cell size at a time, then
-one run at a time, then one effect step at a time. For each run and step
-it runs the S simulations on a pool of threads, one per CPU, waits for
-all of them, and writes one result file [verified: read,
-`ExperimentCompareTests.java` and `SystemModel.java` at `e6bcc5c`]. So
-one process never uses more than S cores, and when S is not a multiple
-of the CPU count some cores wait for the last simulations of each batch.
+One container runs the simulation, on every CPU Docker gives it. The
+authors' code ran each run and step as a batch of S simulations and
+waited for the batch before the next, so every batch ended with threads
+idle [verified: read, `ExperimentCompareTests.java` and `SystemModel.java`
+at `e6bcc5c`]; the reduced run of `20261226-152647` worked around it with
+two containers sharing the output folder. Our fork now puts every
+simulation of a cell size on one queue (randomized-tukey-power-reference,
+issue #4; issue #55 here), so one container keeps every thread busy, and
+its output for a seed is the same as before. The CPUs Docker can use are
+set, on a Mac, in Docker Desktop (Settings, Resources), outside this
+script; they change how long a run takes, not its results.
 
-The script therefore starts JOBS containers of the same image, all
-writing to the same output folder. Before computing a result, the
-authors' code claims it with a placeholder file (`.tmp`), created only
-if it does not exist, and skips any result already claimed or written
-[verified: read, same file]. So the containers share out the results
-between them and none is computed twice. Each container fits each run's
-curves before it looks for work, so the fits are repeated JOBS times;
-they are done once per run and cell size, not per step.
-
-Without `-j`, JOBS is set from the CPUs Docker reports, so that the
-containers offer about twice as many threads as there are cores:
-`ceil(2 * CPUs / S)`. With S = 16 that is 2 containers on 10 or 12 CPUs
-and 8 on 64. The setting changes only how long a run takes, not its
-results. On a Mac the CPUs Docker can use are set in Docker Desktop
-(Settings, Resources), outside this script.
-
-A stopped run (Ctrl-C) stops its containers and leaves a folder with no
+A stopped run (Ctrl-C) stops its container and leaves a folder with no
 `end`, and with `.tmp` placeholders for the results that were under way.
 It is not resumed: run the script again, into a new folder.
 
