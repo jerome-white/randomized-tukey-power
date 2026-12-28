@@ -888,10 +888,11 @@ tests are compared on the same simulations, so the error of their
 difference is that of the per-simulation difference, which allows for
 their correlation.
 
-The decision rules. Each question compares the randomized Tukey HSD
-with each of the two tests, in each cell where either power exceeds 0.1
-and at each step from 0.005 to 0.15, by three Monte Carlo errors of the
-difference:
+The decision rules. Each question compares the randomized Tukey HSD with each of
+the two competitors in claim 3, Wilcoxon with Benjamini-Hochberg and the t-test
+with Bonferroni, in each cell where either power exceeds 0.1 and at each step
+from 0.005 to 0.15, by three Monte Carlo errors of the difference. The other
+tests are reported in the output, not judged. The rules:
 
 - **below** if the randomized Tukey HSD is lower by more than three
   errors; **above** if higher by more than three; **level** otherwise.
