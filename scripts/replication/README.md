@@ -14,13 +14,13 @@ replication"). The run folder is in the private submodule at
 committed to this repository (`CONTRIBUTING.md`, "Output whose data may
 not be published is kept private").
 
-- `--run` is the folder of one run: the `logreg_*` folders in it are
-  read, one per metric, number of systems and number of topics, with
-  one file per TREC run and effect step.
-- `--chunks-per-thread` (default 4) splits the files into that many
-  chunks per thread, so that threads that finish early take more. The
-  files are read on all the threads Julia is started with
-  (`--threads=auto` uses every core).
+`--run` is the folder of one run: the `logreg_*` folders in it are read,
+one per metric, number of systems and number of topics, with one file
+per TREC run and effect step. The metric, alpha, the cell size and `S`
+are taken from the folder names. The files are read in parallel, one
+per iteration, on all the threads Julia is started with
+(`--threads=auto` uses every core), into a table of one row per file
+and test, which is then grouped and averaged with DataFrames.
 
 The output, on standard output, is one CSV line per metric, alpha,
 number of systems, number of topics, effect step and test:
@@ -36,6 +36,6 @@ number of systems, number of topics, effect step and test:
 - `mc_error`: the Monte Carlo error `sqrt(mean * (1 - mean) / n)`.
 
 A summary goes to standard error. The script stops if a file is not a
-header and one line of rates, if a file lists other tests than the rest
-of its cell, or if the cells do not all average the same number of
-runs.
+header and one line of rates, or if the averages do not all rest on the
+same number of runs, which is also how a missing file, or a file that
+lists other tests than the rest, shows.
