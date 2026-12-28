@@ -138,7 +138,7 @@ function average(rows::DataFrame)
     averages = combine(
         groupby(rows, by),
         :run => length => :runs,
-        :simulations => only ∘ unique => :simulations,
+        :simulations => (s -> only(unique(s))) => :simulations,
         :rate => (r -> sum(r) / length(r)) => :mean,
     )
 
