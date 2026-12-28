@@ -606,13 +606,13 @@ computed; corrected the same day, before any claim was judged, from
 "claims 2 to 5" and "claim 1 is at step 0", which put claim 2, an
 error rate, on steps where the rates are power.
 
+#### How each claim is decided
+
 The margin is three Monte Carlo errors because each claim is judged in
 several cells. A rate that is exactly right falls outside two errors with
 probability 0.046, and in at least one of the 9 cells of Figure 1 with
 probability `1 - (1 - 0.046)^9 = 0.34`; outside three errors, 0.0027 and
 0.024 [reasoned: normal approximation to the binomial].
-
-#### How each claim is decided
 
 The wording above leaves some choices open; they are fixed here,
 before any claim is judged. A "cell" is a number of systems, a number
@@ -640,6 +640,8 @@ the error of a rate `p` is `sqrt(p (1 - p) / N)`.
     more than three errors.
 - Claim 3 is "reversed" in a cell where it fails and both powers exceed
   0.1.
+
+#### The verdict
 
 The verdict is one of three, written in the decision log with the cells it
 covers:
