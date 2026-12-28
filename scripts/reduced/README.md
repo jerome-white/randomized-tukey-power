@@ -103,17 +103,20 @@ Needs:
 From the top of the repository, with USER the NIST login's username:
 
 ```bash
+git submodule update --init docker/otero/reference
 ./scripts/trec8/fetch-runs.sh -u USER -o tmp/data
 ./scripts/trec8/fetch-qrels.sh -o tmp/qrels
 ./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc
 ```
 
-The first asks for the password and fetches the 129 runs one at a time,
-with a pause between them; if `tmp/data` already holds them and they
-pass the checksum test, it fetches nothing. The second fetches and
-checks the qrels. The third runs the experiment and prints the folder
-it writes to. Any directories will do in place of `tmp/data` and
-`tmp/qrels`; neither is tracked by git.
+The first fetches the authors' code, from our fork of it, which the
+Docker image is built from (`docker/otero/Dockerfile`). The second asks
+for the password and fetches the 129 runs one at a time, with a pause
+between them; if `tmp/data` already holds them and they pass the
+checksum test, it fetches nothing. The third fetches and checks the
+qrels. The fourth runs the experiment and prints the folder it writes
+to. Any directories will do in place of `tmp/data` and `tmp/qrels`;
+neither is tracked by git.
 
 Progress can be followed by counting the result files, of which a full
 run writes one per run and cell (129 * 459 = 59,211 for the grid in
