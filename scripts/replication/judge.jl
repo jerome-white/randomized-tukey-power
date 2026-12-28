@@ -68,13 +68,21 @@ end
 function claim1(rates, alpha, margin, cells)
     checks = Check[]
     for (systems, topics) in cells
-        p, n = rates[(systems, topics, 0.0, "Tukey")]
+        (p, n) = rates[(systems, topics, 0.0, "Tukey")]
         bound = margin * error_at(alpha, n)
         holds = abs(p - alpha) <= bound
         push!(
             checks,
-            Check(; claim = 1, systems, topics, step = 0.0,
-                  subject = "Tukey", value = p - alpha, bound, holds),
+            Check(;
+                claim = 1,
+                systems,
+                topics,
+                step = 0.0,
+                subject = "Tukey",
+                value = p - alpha,
+                bound,
+                holds,
+            ),
         )
     end
 
@@ -86,22 +94,37 @@ ANOVA above alpha at 3 systems and 50 topics, each by the margin."""
 function claim2(rates, alpha, margin, systems_run)
     checks = Check[]
     for systems in systems_run, test in ("BonferroniTTest", "HolmTTest")
-        p, n = rates[(systems, 10, 0.0, test)]
+        (p, n) = rates[(systems, 10, 0.0, test)]
         bound = margin * error_at(alpha, n)
         holds = alpha - p > bound
         push!(
             checks,
-            Check(; claim = 2, systems, topics = 10, step = 0.0,
-                  subject = test, value = alpha - p, bound, holds),
+            Check(;
+                claim = 2,
+                systems,
+                topics = 10,
+                step = 0.0,
+                subject = test,
+                value = alpha - p,
+                bound,
+                holds,
+            ),
         )
     end
-    p, n = rates[(3, 50, 0.0, "ANOVA")]
+    (p, n) = rates[(3, 50, 0.0, "ANOVA")]
     bound = margin * error_at(alpha, n)
     push!(
         checks,
-        Check(; claim = 2, systems = 3, topics = 50, step = 0.0,
-              subject = "ANOVA", value = p - alpha, bound,
-              holds = p - alpha > bound),
+        Check(;
+            claim = 2,
+            systems = 3,
+            topics = 50,
+            step = 0.0,
+            subject = "ANOVA",
+            value = p - alpha,
+            bound,
+            holds = p - alpha > bound,
+        ),
     )
 
     return checks
@@ -114,32 +137,47 @@ the largest step is at least the given gap."""
 function claim3(rates, margin, power, gap, cells, steps)
     checks = Check[]
     for (systems, topics) in cells, step in steps
-        t, nt = rates[(systems, topics, step, "Tukey")]
+        (t, nt) = rates[(systems, topics, step, "Tukey")]
         for other in ("BHWilcoxon", "BonferroniTTest")
-            o, no = rates[(systems, topics, step, other)]
+            (o, no) = rates[(systems, topics, step, other)]
             if max(t, o) > power
                 bound = margin * hypot(error_at(t, nt), error_at(o, no))
                 holds = t - o <= bound
                 reversed = !holds && min(t, o) > power
                 push!(
                     checks,
-                    Check(; claim = 3, systems, topics, step,
-                          subject = "Tukey - $other", value = t - o, bound,
-                          holds, reversed),
+                    Check(;
+                        claim = 3,
+                        systems,
+                        topics,
+                        step,
+                        subject = "Tukey - $other",
+                        value = t - o,
+                        bound,
+                        holds,
+                        reversed,
+                    ),
                 )
             end
         end
     end
 
     step = last(steps)
-    t, nt = rates[(3, 50, step, "Tukey")]
-    o, no = rates[(3, 50, step, "BonferroniTTest")]
+    (t, nt) = rates[(3, 50, step, "Tukey")]
+    (o, no) = rates[(3, 50, step, "BonferroniTTest")]
     bound = margin * hypot(error_at(t, nt), error_at(o, no))
     push!(
         checks,
-        Check(; claim = 3, systems = 3, topics = 50, step,
-              subject = "gap to BonferroniTTest", value = o - t,
-              bound, holds = gap - (o - t) <= bound),
+        Check(;
+            claim = 3,
+            systems = 3,
+            topics = 50,
+            step,
+            subject = "gap to BonferroniTTest",
+            value = o - t,
+            bound,
+            holds = gap - (o - t) <= bound,
+        ),
     )
 
     return checks
@@ -151,12 +189,20 @@ function claim4(rates, margin, power, cells, steps)
     checks = Check[]
     for (systems, topics) in cells, step in steps
         if systems in (5, 10)
-            p, n = rates[(systems, topics, step, "Tukey")]
+            (p, n) = rates[(systems, topics, step, "Tukey")]
             bound = margin * error_at(power, n)
             push!(
                 checks,
-                Check(; claim = 4, systems, topics, step, subject = "Tukey",
-                      value = p - power, bound, holds = p - power <= bound),
+                Check(;
+                    claim = 4,
+                    systems,
+                    topics,
+                    step,
+                    subject = "Tukey",
+                    value = p - power,
+                    bound,
+                    holds = p - power <= bound,
+                ),
             )
         end
     end
@@ -168,21 +214,28 @@ end
 HSD's power is higher at 50 topics than at 10."""
 function claim5(rates, margin, steps)
     step = last(steps)
-    p10, n10 = rates[(3, 10, step, "Tukey")]
-    p50, n50 = rates[(3, 50, step, "Tukey")]
+    (p10, n10) = rates[(3, 10, step, "Tukey")]
+    (p50, n50) = rates[(3, 50, step, "Tukey")]
     bound = margin * hypot(error_at(p10, n10), error_at(p50, n50))
 
     return [
-        Check(; claim = 5, systems = 3, topics = 50, step,
-              subject = "Tukey at 10 topics - at 50", value = p10 - p50,
-              bound, holds = p10 - p50 <= bound),
+        Check(;
+            claim = 5,
+            systems = 3,
+            topics = 50,
+            step,
+            subject = "Tukey at 10 topics - at 50",
+            value = p10 - p50,
+            bound,
+            holds = p10 - p50 <= bound,
+        ),
     ]
 end
 
 """The verdict of README section 8 from the checks."""
 function verdict(checks::Vector{Check})
-    failed = filter(c -> !c.holds, checks)
-    if any(c -> c.claim == 1, failed) || any(c -> c.reversed, failed)
+    failed = filter(x -> !x.holds, checks)
+    if any(x -> x.claim == 1, failed) || any(x -> x.reversed, failed)
         return "not replicated"
     elseif !isempty(failed)
         return "partly replicated"
@@ -212,7 +265,7 @@ function main(
 
     cells = sort(unique(zip(averages.systems, averages.topics)))
     systems_run = sort(unique(averages.systems))
-    steps = sort(filter(s -> 0 < s <= max_step + 1e-9, unique(averages.step)))
+    steps = sort(filter(x -> 0 < x <= max_step + 1e-9, unique(averages.step)))
     if !isapprox(last(steps), max_step)
         throw(ErrorException("no step at $max_step in $path"))
     end
@@ -226,7 +279,7 @@ function main(
     )
     write_csv_stdout(checks)
 
-    failed = count(c -> !c.holds, checks)
+    failed = count(x -> !x.holds, checks)
     msg =
         "$(length(checks)) checks on $(length(cells)) cell sizes and " *
         "$(length(steps)) steps, $failed failed: $(verdict(checks))"
