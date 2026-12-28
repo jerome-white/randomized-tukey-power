@@ -162,8 +162,9 @@ function main(run::AbstractString)
     write_csv_stdout(averages)
 
     msg =
-        "$(length(files)) files, $(only(unique(averages.runs))) runs per " *
-        "cell, $(Threads.nthreads()) threads"
+        "$(length(files)) files, " *
+        "$(only(unique(averages.runs))) runs per " cell, " *
+        "$(Threads.nthreads()) threads"
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
         @info msg
     end
