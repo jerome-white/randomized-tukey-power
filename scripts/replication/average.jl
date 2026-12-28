@@ -163,7 +163,7 @@ function main(run::AbstractString)
 
     msg =
         "$(length(files)) files, " *
-        "$(only(unique(averages.runs))) runs per " cell, " *
+        "$(only(unique(averages.runs))) runs per cell, " *
         "$(Threads.nthreads()) threads"
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
         @info msg
