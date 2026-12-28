@@ -108,7 +108,7 @@ function styles()
         ),
         "Tukey" => Style(
             label = "randomised TukeyHSD",
-            color = :black,
+            color = :deeppink,
             linestyle = :solid,
         ),
         "ANOVA" => Style(
