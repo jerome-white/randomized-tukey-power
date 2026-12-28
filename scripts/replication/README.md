@@ -84,7 +84,7 @@ error.
 ```bash
 julia --project=. scripts/replication/plot.jl \
     --averages results/replication/averages.csv \
-    --max-step 0.15 --margin 3 \
+    --max-step 0.15 --margin 3 --fwer-max 0.10 \
     --figure1 results/replication/figure1.png \
     --figure2 results/replication/figure2.png
 ```
@@ -97,6 +97,11 @@ output file sets its format (`.png`, `.pdf`, `.svg`).
 
 - Figure 1: the FWER of each test at step 0, with error bars of
   `--margin` Monte Carlo errors either side, and alpha as a dotted line.
+  The axis stops at `--fwer-max`, which the paper sets to 0.10 with
+  ticks every 0.02 and at alpha [verified: read,
+  `plot-simulation-fwer.py` at `e6bcc5c`]. A taller bar, as the
+  unadjusted tests' are, is cut there without its error bar, and its
+  value is written on it.
 - Figure 2: the complete power of each test against the effect step, up
   to `--max-step`. Colour marks the correction, line style the test.
 

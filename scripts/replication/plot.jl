@@ -6,6 +6,7 @@ using CairoMakie
 using CSV
 using DataFrames
 using Logging
+using Printf
 
 """How one test is drawn: its label, colour and line style."""
 Base.@kwdef struct Style
@@ -29,6 +30,11 @@ function parse_cli(args)
 
         "--margin"
         help = "Number of Monte Carlo errors in the error bars of Figure 1"
+        required = true
+        arg_type = Float64
+
+        "--fwer-max"
+        help = "Top of the FWER axis of Figure 1; taller bars are cut"
         required = true
         arg_type = Float64
 
@@ -142,8 +148,10 @@ function grid_axes(figure, systems_run, topics_run, ylabel, xlabel)
 end
 
 """Figure 1: the FWER of each test at step 0, with error bars of the
-given number of Monte Carlo errors, against alpha."""
-function figure1(averages, margin)
+given number of Monte Carlo errors, against alpha. The axis stops at the
+given top, as the paper's does; a taller bar is cut there, without its
+error bar, and its value is written on it."""
+function figure1(averages, margin, fwer_max)
     alpha = only(unique(averages.alpha))
     at0 = filter(x -> x.step == 0, averages)
     systems_run = sort(unique(at0.systems))
@@ -156,22 +164,37 @@ function figure1(averages, margin)
         cell = filter(x -> x.systems == systems && x.topics == topics, at0)
         for (k, (test, style)) in enumerate(order)
             row = only(eachrow(filter(x -> x.test == test, cell)))
-            barplot!(axis, [k], [row.mean]; color = style.color)
-            errorbars!(
-                axis,
-                [k],
-                [row.mean],
-                [margin * row.mc_error];
-                color = :black,
-                whiskerwidth = 6,
-            )
+            if row.mean > fwer_max
+                barplot!(axis, [k], [fwer_max]; color = style.color)
+                text!(
+                    axis,
+                    k,
+                    0.97 * fwer_max;
+                    text = @sprintf("%.2f", row.mean),
+                    rotation = pi / 2,
+                    align = (:right, :center),
+                    color = :white,
+                    fontsize = 11,
+                )
+            else
+                barplot!(axis, [k], [row.mean]; color = style.color)
+                errorbars!(
+                    axis,
+                    [k],
+                    [row.mean],
+                    [margin * row.mc_error];
+                    color = :black,
+                    whiskerwidth = 6,
+                )
+            end
         end
         hlines!(axis, [alpha]; color = :black, linestyle = :dot)
         axis.xticks = (1:length(order), [x.second.label for x in order])
         axis.xticklabelrotation = pi / 3
         axis.xticklabelsvisible = systems == last(systems_run)
+        axis.yticks = sort(unique(vcat(collect(0.02:0.02:fwer_max), alpha)))
     end
-    ylims!(first(values(axes)), 0, nothing)
+    ylims!(first(values(axes)), 0, fwer_max)
 
     return figure
 end
@@ -251,11 +274,12 @@ function main(
     path::AbstractString,
     max_step::Float64,
     margin::Float64,
+    fwer_max::Float64,
     figure1_path::AbstractString,
     figure2_path::AbstractString,
 )
     averages = DataFrame(CSV.File(path))
-    save(figure1_path, figure1(averages, margin))
+    save(figure1_path, figure1(averages, margin, fwer_max))
     save(figure2_path, figure2(averages, max_step))
 
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
@@ -271,6 +295,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         parsed["averages"],
         parsed["max-step"],
         parsed["margin"],
+        parsed["fwer-max"],
         parsed["figure1"],
         parsed["figure2"],
     )
