@@ -235,12 +235,12 @@ end
 """The verdict of README section 8 from the checks."""
 function verdict(checks::Vector{Check})
     failed = filter(x -> !x.holds, checks)
-    if any(x -> x.claim == 1, failed) || any(x -> x.reversed, failed)
+    if any(x -> (x.claim == 1) || x.reversed, failed)
         return "not replicated"
-    elseif !isempty(failed)
-        return "partly replicated"
-    else
+    elseif isempty(failed)
         return "replicated"
+    else
+        return "partly replicated"
     end
 end
 
