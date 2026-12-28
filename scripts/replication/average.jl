@@ -144,7 +144,8 @@ function average(rows::DataFrame)
     return transform(
         averages,
         [:runs, :simulations] => ((r, s) -> r .* s) => :n,
-        [:mean, :n] => ((m, n) -> sqrt.(m .* (1 .- m) ./ n)) => :mc_error,
+        [:mean, :runs, :simulations] =>
+            ((m, r, s) -> sqrt.(m .* (1 .- m) ./ (r .* s))) => :mc_error,
     )
 end
 
