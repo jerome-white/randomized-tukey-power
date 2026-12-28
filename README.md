@@ -903,6 +903,12 @@ systems; 10, 30 and 50 topics; all 129 runs):
   `N = 16,512` on about 825. Taking the thresholds from one run and the
   power from the other keeps the error of the one out of the other.
 
+Both runs keep the authors' topic sets: a cell with n topics uses the first n
+topics in a hash map's order, the same in every simulation
+([docs/authors-model.md](docs/authors-model.md), section 5), so the results stay
+comparable with the paper's. Whether results depend on which topics a cell uses
+is issue #61.
+
 The measures, for each test and cell, from the share of simulations in
 which the test does something at threshold `t`:
 
