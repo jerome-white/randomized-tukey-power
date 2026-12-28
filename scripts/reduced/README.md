@@ -30,10 +30,9 @@ plain text only, and their plotting scripts take the unzipped names,
 `input.RUNID`.
 
 The script builds the image of the authors' code
-([../../docker/otero](../../docker/otero)), patched so that its grid is
-set by the values at the top of the script
-([grid.patch](../../docker/otero/grid.patch)), and runs their simulation
-experiment. Each run writes a new folder,
+([../../docker/otero](../../docker/otero)), from our fork of it, whose
+grid is set by the values at the top of the script, and runs their
+simulation experiment. Each run writes a new folder,
 `results/reduced/YYYYMMDD-HHMMSS`, holding:
 
 - `run.json`: the record of the run: start time (`start`), commit,
