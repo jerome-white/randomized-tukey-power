@@ -176,13 +176,32 @@ function figure1(averages, margin)
     return figure
 end
 
+"""The rates of one test, ordered by systems, topics and step."""
+function rates_of(rows, test)
+    one = filter(x -> x.test == test, rows)
+
+    return sort(one, [:systems, :topics, :step]).mean
+end
+
 """Figure 2: the complete power of each test against the effect step, up
-to the largest step drawn."""
+to the largest step drawn. The unadjusted tests are left out: their
+complete power is that of Benjamini-Hochberg, which this checks."""
 function figure2(averages, max_step)
     drawn = filter(x -> 0 < x.step <= max_step + 1e-9, averages)
     systems_run = sort(unique(drawn.systems))
     topics_run = sort(unique(drawn.topics))
-    order = styles()
+
+    hidden = [
+        "UnadjustedTTest" => "BHTTest",
+        "UnadjustedWilcoxon" => "BHWilcoxon",
+    ]
+    for (unadjusted, bh) in hidden
+        if rates_of(drawn, unadjusted) != rates_of(drawn, bh)
+            msg = "$unadjusted differs from $bh; it cannot be left out"
+            throw(ErrorException(msg))
+        end
+    end
+    order = filter(x -> !(x.first in first.(hidden)), styles())
 
     figure = Figure(size = (1200, 1000))
     axes = grid_axes(
@@ -216,6 +235,13 @@ function figure2(averages, max_step)
         orientation = :horizontal,
         nbanks = 3,
         tellheight = true,
+    )
+    Label(
+        figure[end+1, 1:length(topics_run)],
+        "The unadjusted t-test and Wilcoxon are not drawn: their " *
+        "complete power equals that of the same test with BH at every step.";
+        fontsize = 14,
+        tellwidth = false,
     )
 
     return figure

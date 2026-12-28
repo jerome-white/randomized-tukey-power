@@ -100,7 +100,9 @@ output file sets its format (`.png`, `.pdf`, `.svg`).
 - Figure 2: the complete power of each test against the effect step, up
   to `--max-step`. Colour marks the correction, line style the test.
 
-In Figure 2 the unadjusted tests are hidden under Benjamini-Hochberg:
-their complete power is the same at every step [verified: equal in
-`averages.csv`]. Both reject every hypothesis exactly when the largest
-p-value is at most alpha [reasoned].
+Figure 2 leaves out the unadjusted t-test and Wilcoxon, and says so
+under the grid: their complete power equals that of the same test with
+Benjamini-Hochberg at every step, so their curves would lie under those
+[verified: equal in `averages.csv`]. Both reject every hypothesis
+exactly when the largest p-value is at most alpha [reasoned]. The
+script checks the equality and stops if it does not hold.
