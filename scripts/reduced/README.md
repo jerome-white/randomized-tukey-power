@@ -1,7 +1,7 @@
 # Reduced simulation run
 
 ```bash
-./run.sh -r RUNS -q QRELS [-s SEED] [-R]
+./run.sh -r RUNS -q QRELS [-s SEED] [-R] [-T]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -22,6 +22,10 @@ and the steps from the start.
   output whatever the number of threads. Without it the
   simulations are unseeded, as in the authors' code.
 - `-R` asks for a record of every simulation; see "Records" below.
+- `-T` skips the authors' randomized Tukey HSD: the per-run files hold
+  NaN for it, and the records null. Its p-values then come from
+  RandomizedTukeyHSD.jl, computed from the records by
+  [../records/tukey.jl](../records/tukey.jl) (issue #56).
 
 All 129 runs named in
 [data/trec8/run-urls.txt](../../data/trec8/run-urls.txt) are used, as
@@ -44,9 +48,10 @@ simulation experiment. Each run writes a new folder,
   (`cpus`) and, in runs made with several containers, their number
   (`jobs`), the base seed (`seed`, a string, or null when unseeded),
   whether records were asked for (`records`) and their significant
-  digits (`record_digits`), the qrels' SHA-256, the run files used
-  (`runs`), and the end time (`end`), which a run that fails or is
-  stopped never writes;
+  digits (`record_digits`), whether the authors' randomized Tukey HSD
+  ran (`tukey`), the qrels' SHA-256, the run files used (`runs`), and
+  the end time (`end`), which a run that fails or is stopped never
+  writes;
 - `log`: the authors' own log, with its timestamps (`log.N`, one per
   container, in runs made with several containers);
 - `logreg_*`: their output, one folder per metric, number of systems and
