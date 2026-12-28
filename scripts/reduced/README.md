@@ -1,7 +1,7 @@
 # Reduced simulation run
 
 ```bash
-./run.sh -r RUNS -q QRELS [-s SEED]
+./run.sh -r RUNS -q QRELS [-s SEED] [-R]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -21,6 +21,7 @@ and the steps from the start.
   size, run, effect step and number, so a seeded run gives the same
   output whatever the number of threads. Without it the
   simulations are unseeded, as in the authors' code.
+- `-R` asks for a record of every simulation; see "Records" below.
 
 All 129 runs named in
 [data/trec8/run-urls.txt](../../data/trec8/run-urls.txt) are used, as
@@ -41,13 +42,16 @@ simulation experiment. Each run writes a new folder,
 - `run.json`: the record of the run: start time (`start`), commit,
   image, Java version, the grid, the number of CPUs Docker reported
   (`cpus`) and, in runs made with several containers, their number
-  (`jobs`), the base seed (`seed`, a string, or null when unseeded), the
-  qrels' SHA-256, the run files used (`runs`), and the end time (`end`),
-  which a run that fails or is stopped never writes;
+  (`jobs`), the base seed (`seed`, a string, or null when unseeded),
+  whether records were asked for (`records`) and their significant
+  digits (`record_digits`), the qrels' SHA-256, the run files used
+  (`runs`), and the end time (`end`), which a run that fails or is
+  stopped never writes;
 - `log`: the authors' own log, with its timestamps (`log.N`, one per
   container, in runs made with several containers);
 - `logreg_*`: their output, one folder per metric, number of systems and
-  number of topics, one file per run and effect step.
+  number of topics, one file per run and effect step;
+- `records/`, with `-R`: a record of every simulation; see "Records".
 
 The grid in the script is the one fixed in README section 8, "What
 counts as a replication": average precision; 3, 5 and 10 systems; 10, 30
@@ -60,6 +64,34 @@ per-run files name TREC runs (README section 8, "The replication
 data"). A run's folder is committed there, then the new submodule
 pointer here. Without access to it, the folder is empty after a clone
 and the runner still writes into it; its output then stays local.
+
+## Records
+
+With `-R`, the fork writes a record of every simulation (its issue #5;
+issue #58 here), for analyses that need more than the authors' rates:
+one gzipped JSON Lines file per metric, cell size and step,
+
+    records/<metric>/systems-<m>/topics-<n>/step-<es>.jsonl.gz
+
+with one line per run and simulation, a JSON object that describes
+itself:
+
+- `metric`, `alpha`, `step`, `run`, `simulation`, `seed`;
+- `topics`: the topic ids, in the order of each system's scores;
+- `scores`: each system's scores, keyed by its shift multiplier `i` (its
+  curves scaled by `1 + i * step`), a key with no meaning beyond naming
+  the system;
+- `pvalues`: the raw p-value of every pair, keyed `"a,b"` by the two
+  systems' keys, for the t-test (`ttest`), the Wilcoxon test
+  (`wilcoxon`), ANOVA with Tukey (`anova`) and the randomized Tukey HSD
+  (`tukey`); a test that was not computed is null;
+- `authors`: the 0 or 1 the authors' code computed for each of its twelve
+  tests, whose averages over a run's simulations are its per-run rates.
+
+Scores and p-values are rounded to `record_digits` significant digits
+(8, set at the top of the script). The folders only split the output
+into files of a manageable size. `scripts/records/check.jl` checks a run's
+records against its per-run files.
 
 ## Running in parallel
 
