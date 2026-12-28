@@ -972,11 +972,11 @@ out is reported. The rules:
   not stop the analysis.
 
 These are findings about the paper's measurement, reported beside the
-replication's verdict; they do not change it. Recorded on 2026-12-28,
-before either run; revised the same day, before either run, after a
-review that added the score matrices, the pairs' labels and distances,
-the Holm competitors, the ceiling, the per-cell-size verdicts and the
-calibration's ties and uncertainty.
+replication's verdict; they do not change it. Recorded on 2026-12-28, before
+either run; revised the same day, before either run, after a review that added
+the score matrices, the pairs' labels and distances, the Holm competitors, the
+ceiling, the per-cell-size verdicts, the calibration's ties and uncertainty, and
+the rules for a test that cannot be calibrated.
 
 ## 9. Open questions
 
