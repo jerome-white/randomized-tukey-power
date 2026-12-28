@@ -1,7 +1,7 @@
 # Reduced simulation run
 
 ```bash
-./run.sh -r RUNS -q QRELS [-j JOBS]
+./run.sh -r RUNS -q QRELS [-j JOBS] [-s SEED]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -18,6 +18,11 @@ and the steps from the start.
   [../trec8/fetch-qrels.sh](../trec8/fetch-qrels.sh).
 - JOBS (`-j`) is the number of containers run at once; see "Running in
   parallel" below.
+- SEED (`-s`) is the base seed of the simulations. Each simulation's own
+  generator is seeded from it and the simulation's metric, alpha, cell
+  size, run, effect step and number, so a seeded run gives the same
+  output whatever the number of containers or threads. Without it the
+  simulations are unseeded, as in the authors' code.
 
 All 129 runs named in
 [data/trec8/run-urls.txt](../../data/trec8/run-urls.txt) are used, as
@@ -37,7 +42,8 @@ simulation experiment. Each run writes a new folder,
 
 - `run.json`: the record of the run: start time (`start`), commit,
   image, Java version, the grid, the number of containers (`jobs`) and
-  of CPUs Docker reported (`cpus`), the qrels' SHA-256, the run files
+  of CPUs Docker reported (`cpus`), the base seed (`seed`, a string, or
+  null when unseeded), the qrels' SHA-256, the run files
   used (`runs`), and the end time (`end`), which a run that fails or is
   stopped never writes;
 - `log.N`: the authors' own log from container N, with its timestamps;
@@ -46,8 +52,9 @@ simulation experiment. Each run writes a new folder,
 
 The grid in the script is the one fixed in README section 8, "What
 counts as a replication": average precision; 3, 5 and 10 systems; 10, 30
-and 50 topics; all 51 effect steps; 16 simulations per run. The authors'
-code is unseeded, so the committed folder is the record of the run.
+and 50 topics; all 51 effect steps; 16 simulations per run. That run was
+unseeded, so its committed folder is its only record; a seeded run can
+be made again.
 
 `results/reduced` is a submodule: a private repository, because the
 per-run files name TREC runs (README section 8, "The replication

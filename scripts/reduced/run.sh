@@ -20,17 +20,19 @@ _topics=10,30,50
 _es_step=0.005
 _es_bound=0.255
 
-while getopts 'r:q:j:h' option; do
+while getopts 'r:q:j:s:h' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
         j) _jobs=$OPTARG ;;
+        s) _seed=$OPTARG ;;
         h)
             cat <<EOF
-Usage: $0 -r RUNS -q QRELS [-j JOBS]
+Usage: $0 -r RUNS -q QRELS [-j JOBS] [-s SEED]
  -r Directory of the gzipped run files
  -q Qrels file
  -j Number of containers to run at once (default: see README.md)
+ -s Base seed of the simulations (default: unseeded)
 EOF
             exit 0
             ;;
@@ -85,6 +87,7 @@ jq --null-input \
    --arg es_bound $_es_bound \
    --arg jobs $_jobs \
    --arg cpus $cpus \
+   --arg seed "${_seed:-}" \
    --arg qrels `sha256sum $_qrels | cut --delimiter=' ' --fields=1` \
    --rawfile runs $ROOT/data/trec8/run-urls.txt \
    '{
@@ -102,6 +105,7 @@ jq --null-input \
       },
       jobs: ($jobs | tonumber),
       cpus: ($cpus | tonumber),
+      seed: (if $seed == "" then null else $seed end),
       qrels_sha256: $qrels,
       runs: ($runs | split("\n") | map(select(. != "") | sub(".*/"; "")))
     }' \
@@ -126,6 +130,7 @@ for i in `seq $_jobs`; do
            -Dtopics=$_topics \
            -Des.step=$_es_step \
            -Des.bound=$_es_bound \
+           ${_seed:+-Dseed=$_seed} \
            -cp $jar org.irlab.ecir25.experiment.Main \
            -e simulation \
            -c trec8 \
