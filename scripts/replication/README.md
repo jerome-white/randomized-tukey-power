@@ -78,3 +78,29 @@ reads `value` against `bound` its own way:
 
 The number of checks, how many failed, and the verdict go to standard
 error.
+
+# Figures
+
+```bash
+julia --project=. scripts/replication/plot.jl \
+    --averages results/replication/averages.csv \
+    --max-step 0.15 --margin 3 \
+    --figure1 results/replication/figure1.png \
+    --figure2 results/replication/figure2.png
+```
+
+Draws the replication's versions of Figures 1 and 2 of the paper with
+CairoMakie, laid out as the paper lays them out: a grid of 3, 5 and 10
+systems down and 10, 30 and 50 topics across, with the tests labelled
+as the authors' plotting scripts label them. The extension of each
+output file sets its format (`.png`, `.pdf`, `.svg`).
+
+- Figure 1: the FWER of each test at step 0, with error bars of
+  `--margin` Monte Carlo errors either side, and alpha as a dotted line.
+- Figure 2: the complete power of each test against the effect step, up
+  to `--max-step`. Colour marks the correction, line style the test.
+
+In Figure 2 the unadjusted tests are hidden under Benjamini-Hochberg:
+their complete power is the same at every step [verified: equal in
+`averages.csv`]. Both reject every hypothesis exactly when the largest
+p-value is at most alpha [reasoned].
