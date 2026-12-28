@@ -591,6 +591,16 @@ The claims, each judged in every cell that is run:
    5 and 10 systems claim 4 puts both values near zero, where their order
    is decided by chance.
 
+The effect steps judged. Figure 2 shows steps up to 0.15 only
+[verified: its axes read 0.05, 0.10, 0.15; `plot-simulation-power.py`
+at `e6bcc5c` plots steps 0.005 to 0.15], although their simulation, and
+the reduced run, go to 0.25. The claims are about what the paper shows,
+so claims 2 to 5 are judged on steps 0.005 to 0.15, and "the largest
+effect step" is 0.15; claim 1 is at step 0. The steps from 0.155 to
+0.25 are averaged and published like the others but do not decide the
+verdict; whether the trends hold there is a separate question (issue
+#29). Recorded on 2026-12-28, before any average was computed.
+
 The margin is three Monte Carlo errors because each claim is judged in
 several cells. A rate that is exactly right falls outside two errors with
 probability 0.046, and in at least one of the 9 cells of Figure 1 with
