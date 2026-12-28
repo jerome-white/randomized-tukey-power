@@ -50,16 +50,7 @@ cpus=`docker info --format '{{.NCPU}}'`
 echo "[ `date` ] $_output" >&2
 
 selected=`mktemp --directory`
-container=
-cleanup() {
-    if [ -n "$container" ]; then
-        docker kill $container > /dev/null 2>&1 || true
-    fi
-    rm --recursive $selected
-}
-
-trap cleanup EXIT
-trap 'exit 130' INT TERM
+trap "rm --recursive $selected" EXIT
 while read url; do
     run=`basename $url .gz`
     gzip --decompress --stdout $_runs/$run.gz > $selected/$run
@@ -105,10 +96,8 @@ jq --null-input \
    > $record
 
 jar=/opt/otero/target/ecir25-1.0-jar-with-dependencies.jar
-container=otero-`basename $_output`
 docker run \
        --rm \
-       --name $container \
        --volume $selected:/runs:ro \
        --volume $_qrels:/qrels:ro \
        --volume $_output:/out \
@@ -127,15 +116,7 @@ docker run \
        -r /runs \
        -q /qrels \
        -o /out \
-       > $_output/log 2>&1 &
-
-# Waited for in the background, so that a stop (Ctrl-C) reaches the trap,
-# which kills the container.
-if ! wait $!; then
-    echo "$0: the container failed; see $_output/log" >&2
-    exit 1
-fi
-container=
+       > $_output/log 2>&1
 
 tmp=`mktemp`
 jq --arg end `now` '.end = $end' $record > $tmp
