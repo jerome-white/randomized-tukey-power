@@ -93,7 +93,9 @@ every rank is an independent draw with the curve's probability. The systems
 are independent of each other given the curves: two systems share their
 topic's curve, and nothing else.
 
-Nothing is seeded: `java.util.Random` without a seed for the draws.
+Nothing is seeded: `java.util.Random` without a seed for the draws. Our
+fork of their code, randomized-tukey-power-reference, can seed each
+simulation (issue #54); without a seed it draws as theirs does.
 
 ## 5. Which topics
 
