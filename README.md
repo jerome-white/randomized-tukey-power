@@ -533,20 +533,38 @@ and the plotting script averages the per-run rates over all files found
 alpha 0.05, 3, 5 or 10 systems, and 10, 30 or 50 topics.
 
 What the reduced run keeps and what it reduces. It keeps the scenarios,
-the statistics, alpha, the metric and the 100,000 permutations, because the
-permutation count is part of the method. It reduces the number of runs `R`
-and the simulations per run `S`, and it uses a coarser grid of effect
-steps. The runs are chosen by a recorded rule, and the per-run output files
-are kept, so the spread across runs is reported next to the average. A
-subset of runs gives a different average from all 129, and that is a stated
-limit of the replication.
+the statistics, alpha, the metric, the 100,000 permutations (the
+permutation count is part of the method), all 129 runs and all 51 effect
+steps. It reduces only the simulations per run, `S`, from 1,000. The
+metric is average precision, the one both figures use; the authors' code
+also runs NDCG, which the figures do not show, so it is not run. The
+per-run output files are kept, but with a small `S` a run's rate is
+mostly simulation noise, so only the average over the 129 runs is
+reported.
 
 The Monte Carlo error of a rate `p` estimated from `N = R * S` simulations
 is `sqrt(p * (1 - p) / N)`. The rule for the reduced grid is `N >= 2,000`
 in every cell, which gives an error of at most about 0.005 near 0.05 and
-0.011 near 0.5. The values of `R`, `S` and the effect steps are written
-here, in a commit of their own, after one timing run of a single cell by
-the maintainer and before the runs that produce results. [To be filled.]
+0.011 near 0.5.
+
+The values, fixed on 2026-12-26 before any run that produces results:
+
+- `R = 129`: all the runs, the rule fixed on issue #18, so the average is
+  over the same runs as the paper's.
+- `S = 16`: the smallest that meets the rule, `N = 129 * 16 = 2,064`.
+- Effect steps: all 51 of the authors' loop, 0 to 0.25 by 0.005 (an
+  `es.bound` of 0.255, their own value).
+- Average precision; 3, 5 and 10 systems; 10, 30 and 50 topics: 9 cell
+  sizes, 459 cells in all.
+
+These change the plan above, which reduced `R` and the effect steps and
+reported the spread across runs. A subset of runs adds an error from the
+choice of runs that `N` does not count, and with all 129 runs `S` must be
+small to keep the cost down, which makes each run's rate too noisy to
+report. The full set of effect steps was judged affordable on the
+maintainer's machine with the runner's parallel containers. Only one
+cell was timed first, the largest cell size at step 0; its output is
+committed once the open question on naming runs (section 9) is settled.
 
 The claims, each judged in every cell that is run:
 
@@ -637,8 +655,9 @@ It governs how TREC results are reported, not how the data is used:
 - Comparisons between systems may not be made with other named teams for
   individual tests, and are made only with accepted significance tests,
   whose results are given (guideline 6). The simulations draw systems from
-  the runs but do not compare the teams; whether per-run output may name
-  the runs is decided before any is committed.
+  the runs but do not compare the teams. Their per-run output is named by
+  run, so it is kept private (below), and only averages over the runs are
+  published.
 - A copy of any publication that quotes or refers to TREC results goes to
   the TREC program chair (guideline 7).
 
@@ -655,6 +674,18 @@ runs, the number the paper uses [verified: the 129 lines of
 `scripts/trec8/fetch-qrels.sh` and checked against
 `data/trec8/qrels.sha256`.
 
+How the output is kept. The output of the authors' simulation names each
+TREC run, so it is committed to a private repository, mounted here as a
+submodule at `results/reduced`, and not to this one (`CONTRIBUTING.md`,
+"Output whose data may not be published is kept private"). What is
+published from it, such as the averages over runs that the replication
+is judged on, is computed by a committed script and committed here,
+with the submodule pointer recording which output it came from. The
+maintainer gives access to the private repository on request. Without
+access, `git submodule update --init` fails for that folder only. Whether
+named comparisons may be published, as a replication of the Million
+Query experiment would need, is left until that work starts.
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
@@ -667,8 +698,10 @@ runs, the number the paper uses [verified: the 129 lines of
 - Does a step-down variant recover power? Which form is valid for
   permutation tests in this design?
 - Does studentizing help, and when?
-- May per-run simulation output name the TREC-8 runs, given guideline 6
-  of TREC's agreement (section 8, "The replication data")?
+- May comparisons between named TREC runs be published under guideline
+  6 of TREC's agreement if the tests are reported in full, as a
+  replication of the Million Query experiment would need (section 8,
+  "The replication data")?
 - Does the spread between systems inflate the shuffle null (section 4,
   item 6), and does the test recover power when systems are clustered or
   unevenly spaced?
@@ -687,6 +720,7 @@ runs, the number the paper uses [verified: the 129 lines of
 | 2026-11-13 | Cross the statistic with the correction in the comparison.    |
 | 2026-11-14 | Use the authors' Java code as the replication baseline (#7).  |
 | 2026-12-23 | Keep the TREC-8 runs out of the repository (#17).             |
+| 2026-12-27 | Keep named per-run output in a private submodule (#18).       |
 
 ## 11. Glossary
 
