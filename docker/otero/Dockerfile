@@ -1,5 +1,9 @@
-# The authors' code (IRLab-UDC/multiple-testing), built at the commit the
-# paper's replication uses.
+# The authors' code (IRLab-UDC/multiple-testing), built from our fork of it,
+# randomized-tukey-power-reference, mounted as the submodule reference/ (issue
+# #50). The submodule's pointer says which commit is built; it must be
+# checked out first:
+#
+#     git submodule update --init docker/otero/reference
 #
 # Their README asks for JDK 11, and their pom.xml compiles at language level
 # 11, but SystemModel.java calls ExecutorService.close(), which JDK 11's
@@ -22,19 +26,14 @@
 # not fit in 80 columns).
 FROM maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f53731bec53fb2e651aca79e4b10211e
 
-ARG COMMIT=e6bcc5c0f95372876590707ba36fe2aa70c1472e
-
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends patch \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/otero
 COPY grid.patch /tmp/
-ADD https://github.com/IRLab-UDC/multiple-testing/archive/${COMMIT}.tar.gz \
-    /tmp/otero.tar.gz
-RUN tar -xzf /tmp/otero.tar.gz --strip-components=1 \
-    && rm /tmp/otero.tar.gz \
-    && patch -p1 < /tmp/grid.patch \
+COPY reference/ /opt/otero/
+RUN patch -p1 < /tmp/grid.patch \
     && mvn -q -B package -DskipTests
 
 COPY CrossCheck.java /opt/crosscheck/

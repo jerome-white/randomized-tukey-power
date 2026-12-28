@@ -2,3 +2,7 @@
 	path = results/reduced
 	url = ../randomized-tukey-power-results.git
 	branch = main
+[submodule "docker/otero/reference"]
+	path = docker/otero/reference
+	url = ../randomized-tukey-power-reference.git
+	branch = main
