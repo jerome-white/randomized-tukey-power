@@ -431,30 +431,30 @@ procedure.
 The plan is a set of issues, grouped into families. A family is a parent
 issue; its sub-issues carry it out. Families, in order:
 
-- **A. Protocol**: the questions, hypotheses, metric definitions and the
-  rule for deciding what counts as a win, written down before experiments.
-- **B. Simulated data**: a generative model (topic effect, system effect,
-  bounded and skewed noise, unequal variances), null structures (global,
-  mixed, exactly-equal groups), seeds shared across methods, and checks of
-  the generator itself.
-- **C. Methods**: each method behind one common interface. Single-step
-  randomized Tukey HSD (through the library), Wilcoxon with
+- **A. Protocol** ([#9][9]): the questions, hypotheses, metric definitions and
+  the rule for deciding what counts as a win, written down before experiments.
+- **B. Simulated data** ([#10][10]): a generative model (topic effect, system
+  effect, bounded and skewed noise, unequal variances), null structures (global,
+  mixed, exactly-equal groups), seeds shared across methods, and checks of the
+  generator itself.
+- **C. Methods** ([#11][11]): each method behind one common interface.
+  Single-step randomized Tukey HSD (through the library), Wilcoxon with
   Benjamini-Hochberg, paired t-test with Holm, per-pair permutation with
-  Benjamini-Hochberg, step-down maxT, studentized randomized Tukey HSD.
-  The methods are crossed so that the statistic {mean, studentized mean,
-  rank} and the correction {none, Bonferroni, Holm, Benjamini-Hochberg,
-  max-range permutation, step-down} vary separately, because the paper
-  changes both at once.
-- **D. Experiments**: first a replication of the published setup; then
-  calibration of error rates under global and mixed nulls; then power
+  Benjamini-Hochberg, step-down maxT, studentized randomized Tukey HSD. The
+  methods are crossed so that the statistic {mean, studentized mean, rank} and
+  the correction {none, Bonferroni, Holm, Benjamini-Hochberg, max-range
+  permutation, step-down} vary separately, because the paper changes both at
+  once.
+- **D. Experiments** ([#12][12]): first a replication of the published setup;
+  then calibration of error rates under global and mixed nulls; then power
   against effect size, number of topics and number of systems; then the
   comparison at equal achieved error.
-- **E. Visualization and reporting**: error-power curves, tables, and a
-  written summary of results.
-- **F. Infrastructure**: Julia project layout, reproducibility, and run
-  scripts for long jobs.
-- **G. Upstream**: proposals back to RandomizedTukeyHSD.jl for anything
-  that earns its place.
+- **E. Visualization and reporting** ([#13][13]): error-power curves, tables,
+  and a written summary of results.
+- **F. Infrastructure** ([#14][14]): Julia project layout, reproducibility, and
+  run scripts for long jobs.
+- **G. Upstream** ([#15][15]): proposals back to RandomizedTukeyHSD.jl for
+  anything that earns its place.
 
 Two items come from reading the authors' code (section 12):
 
@@ -467,7 +467,13 @@ Two items come from reading the authors' code (section 12):
   [docs/authors-model.md](docs/authors-model.md), with what our generator
   needs in order to include it.
 
-Issue numbers will be linked here once the issues exist.
+[9]: https://github.com/jerome-white/randomized-tukey-power/issues/9
+[10]: https://github.com/jerome-white/randomized-tukey-power/issues/10
+[11]: https://github.com/jerome-white/randomized-tukey-power/issues/11
+[12]: https://github.com/jerome-white/randomized-tukey-power/issues/12
+[13]: https://github.com/jerome-white/randomized-tukey-power/issues/13
+[14]: https://github.com/jerome-white/randomized-tukey-power/issues/14
+[15]: https://github.com/jerome-white/randomized-tukey-power/issues/15
 
 Replication comes first. If the published numbers cannot be reproduced,
 nothing downstream can be trusted. Their experiments are unseeded
