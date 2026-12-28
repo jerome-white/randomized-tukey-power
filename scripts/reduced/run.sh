@@ -21,12 +21,13 @@ _es_step=0.005
 _es_bound=0.255
 _record_digits=8
 
-while getopts 'r:q:s:Rh' option; do
+while getopts 'r:q:s:RTh' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
         s) _seed=$OPTARG ;;
         R) _records=true ;;
+        T) _skip_tukey=true ;;
         h)
             cat <<EOF
 Usage: $0 -r RUNS -q QRELS [-s SEED] [-R]
@@ -34,6 +35,7 @@ Usage: $0 -r RUNS -q QRELS [-s SEED] [-R]
  -q Qrels file
  -s Base seed of the simulations (default: unseeded)
  -R Write a record of every simulation (see README.md)
+ -T Skip the authors' randomized Tukey HSD (see README.md)
 EOF
             exit 0
             ;;
@@ -77,6 +79,7 @@ jq --null-input \
    --arg cpus $cpus \
    --arg seed "${_seed:-}" \
    --arg records ${_records:-false} \
+   --arg skip_tukey ${_skip_tukey:-false} \
    --arg record_digits $_record_digits \
    --arg qrels `sha256sum $_qrels | cut --delimiter=' ' --fields=1` \
    --rawfile runs $ROOT/data/trec8/run-urls.txt \
@@ -96,6 +99,7 @@ jq --null-input \
       cpus: ($cpus | tonumber),
       seed: (if $seed == "" then null else $seed end),
       records: ($records == "true"),
+      tukey: ($skip_tukey != "true"),
       record_digits: (if $records == "true"
                       then ($record_digits | tonumber) else null end),
       qrels_sha256: $qrels,
@@ -119,6 +123,7 @@ docker run \
        -Des.bound=$_es_bound \
        ${_seed:+-Dseed=$_seed} \
        ${_records:+-Drecords=true -Drecords.digits=$_record_digits} \
+       ${_skip_tukey:+-Dtukey=false} \
        -cp $jar org.irlab.ecir25.experiment.Main \
        -e simulation \
        -c trec8 \
