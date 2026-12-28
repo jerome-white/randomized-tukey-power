@@ -49,8 +49,9 @@ function seed_for(base::UInt64, record)
         record["simulation"],
     )
     digest = sha256(name)
+    iterpretation = reinterpret(UInt64, digest[1:8])
 
-    return reinterpret(UInt64, digest[1:8])[1]
+    return iterpretation[1]
 end
 
 """The randomized Tukey HSD's p-value for each pair of a record's
@@ -60,14 +61,14 @@ function pvalues_for(record, trials::Int, base::UInt64)
     systems = collect(keys(record["scores"]))
     topics = length(record["topics"])
     responses = Matrix{Float64}(undef, topics, length(systems))
-    for (j, system) in enumerate(systems)
-        responses[:, j] = Float64.(record["scores"][system])
+    for (i, system) in enumerate(systems)
+        responses[:, i] = Float64.(record["scores"][system])
     end
     problem = RandomizedTukeyProblem(responses; treatments = systems)
     rng = Xoshiro(seed_for(base, record))
     results = solve(problem, FixedTrials(trials); rng = rng)
 
-    position = Dict(x => i for (i, x) in enumerate(systems))
+    position = Dict(y => x for (x, y) in enumerate(systems))
     pvalues = JSON.Object{String,Any}()
     for row in results
         (a, b) = (string(row.treatment1), string(row.treatment2))
