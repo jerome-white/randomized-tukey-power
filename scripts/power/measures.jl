@@ -139,10 +139,10 @@ function evaluate!(
     distances = distance.(pairs)
     unreproduced = 0
     for p in procedures()
-        if p.base == "tukey"
-            source = library["pvalues"]
+        source = if p.base == "tukey"
+            library["pvalues"]
         else
-            source = record["pvalues"][p.base]
+            record["pvalues"][p.base]
         end
         raw = Float64[source[y] for y in pairs]
         rejected = adjusted(p, raw) .<= alpha

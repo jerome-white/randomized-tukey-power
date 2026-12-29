@@ -9,7 +9,11 @@
 # Only the names used: MultipleTesting also exports combine, which would
 # clash with DataFrames' in the scripts that include this file.
 using MultipleTesting:
-    adjust, Bonferroni, BenjaminiHochberg, BenjaminiYekutieli, Holm,
+    adjust,
+    Bonferroni,
+    BenjaminiHochberg,
+    BenjaminiYekutieli,
+    Holm,
     PValueAdjustment
 
 """One procedure: its name in the authors' per-run files, the test whose
@@ -46,9 +50,9 @@ end
 """A procedure's adjusted p-values, in the order of `p`: `p` itself
 without a correction, else MultipleTesting's adjustment."""
 function adjusted(procedure::Procedure, p::Vector{Float64})
-    if isnothing(procedure.correction)
-        return copy(p)
+    return if isnothing(procedure.correction)
+        copy(p)
+    else
+        adjust(p, procedure.correction)
     end
-
-    return adjust(p, procedure.correction)
 end
