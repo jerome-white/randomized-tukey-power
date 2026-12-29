@@ -6,6 +6,20 @@ records and the library's randomized Tukey HSD p-values
 ([../reduced/README.md](../reduced/README.md), "The runs for #39 and
 #40").
 
+## Running it
+
+```bash
+scripts/power/run.sh -r RUN -o OUTPUT
+```
+
+Runs `measures.jl` at alpha 0.05, then `judge.jl` with the plan's margin
+(3), power floor (0.1), ceiling (0.95) and last step (0.15), set at the
+top of the script, writing the three CSVs and a log (the date, the
+commit, the run, and what both scripts report) to OUTPUT. The analysis
+of run A at alpha is `results/power/alpha`, from
+`-r results/reduced/20261229-005225`, made before the script wrote a
+log.
+
 ## The procedures
 
 [procedures.jl](procedures.jl), included by the scripts, lists the
