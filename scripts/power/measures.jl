@@ -147,7 +147,7 @@ function measure_file(run, file, alpha)
                 source = record["pvalues"][p.base]
             end
             raw = Float64[source[y] for y in pairs]
-            rejected = adjusted(p.correction, raw) .<= alpha
+            rejected = adjusted(p, raw) .<= alpha
             values[p.name] = measured(rejected, distances, step)
 
             # The authors' decision is checked where it was made from the
