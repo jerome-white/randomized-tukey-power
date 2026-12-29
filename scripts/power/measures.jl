@@ -107,7 +107,7 @@ function measured(rejected::BitVector, distances::Vector{Int}, step::Real)
         ("any", 0, Float64(any(rejected))),
         ("per_pair", 0, mean(rejected)),
     ]
-    for d in sort(unique(distances))
+    for d in unique(distances)
         push!(values, ("per_pair", d, mean(rejected[distances .== d])))
     end
 
@@ -218,10 +218,7 @@ function measures_table(results::Vector{FileMeasures})
         )
         with_cell(averaged, result.cell)
     end
-    table = reduce(vcat, tables)
-    sort!(table, [:systems, :topics, :step, :measure, :distance, :test])
-
-    return table
+    return reduce(vcat, tables)
 end
 
 """The randomized Tukey HSD's paired difference with each competitor,
@@ -248,11 +245,7 @@ function comparisons_table(results::Vector{FileMeasures})
         end
         with_cell(reduce(vcat, parts), result.cell)
     end
-    table = reduce(vcat, tables)
-    order = [:systems, :topics, :step, :measure, :distance, :competitor]
-    sort!(table, order)
-
-    return table
+    return reduce(vcat, tables)
 end
 
 function main(run::AbstractString, alpha::Float64, output::AbstractString)
@@ -290,7 +283,7 @@ function record_files(run::AbstractString)
         end
     end
 
-    return sort(files)
+    return files
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__

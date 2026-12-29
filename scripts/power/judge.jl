@@ -106,6 +106,8 @@ function judge_comparisons(
     judged.class = [
         classify(x, margin, power, ceiling) for x in eachrow(judged)
     ]
+    # Needed: a verdict looks at adjacent steps, so each comparison's
+    # steps must be in order.
     sort!(judged, :step)
 
     keys = [:measure, :competitor, :systems, :topics]
@@ -119,7 +121,6 @@ function judge_comparisons(
             verdict = verdict(x.class),
         )
     end
-    sort!(verdicts, keys)
 
     return verdicts
 end
@@ -141,6 +142,7 @@ function near_zero(
              0 < x.step <= max_step + 1e-9,
         measures,
     )
+    # Needed: adjacent steps are compared, so they must be in order.
     sort!(tukey, :step)
 
     return combine(groupby(tukey, [:systems, :topics])) do x
