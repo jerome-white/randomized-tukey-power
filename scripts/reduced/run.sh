@@ -21,18 +21,31 @@ _es_step=0.005
 _es_bound=0.255
 _record_digits=8
 
-while getopts 'r:q:s:RTh' option; do
+while getopts 'r:q:n:m:y:t:e:b:s:RTh' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
+        n) _simulations=$OPTARG ;;
+        m) _metrics=$OPTARG ;;
+        y) _systems=$OPTARG ;;
+        t) _topics=$OPTARG ;;
+        e) _es_step=$OPTARG ;;
+        b) _es_bound=$OPTARG ;;
         s) _seed=$OPTARG ;;
         R) _records=true ;;
         T) _skip_tukey=true ;;
         h)
             cat <<EOF
-Usage: $0 -r RUNS -q QRELS [-s SEED] [-R]
+Usage: $0 -r RUNS -q QRELS [-n S] [-m METRICS] [-y SYSTEMS] [-t TOPICS]
+          [-e STEP] [-b BOUND] [-s SEED] [-R] [-T]
  -r Directory of the gzipped run files
  -q Qrels file
+ -n Simulations per run (default: $_simulations)
+ -m Metrics, comma-separated (default: $_metrics)
+ -y Numbers of systems, comma-separated (default: $_systems)
+ -t Numbers of topics, comma-separated (default: $_topics)
+ -e Effect step (default: $_es_step)
+ -b Effect bound: steps run while at most this (default: $_es_bound)
  -s Base seed of the simulations (default: unseeded)
  -R Write a record of every simulation (see README.md)
  -T Skip the authors' randomized Tukey HSD (see README.md)
