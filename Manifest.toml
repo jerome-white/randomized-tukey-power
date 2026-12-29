@@ -2,7 +2,7 @@
 
 julia_version = "1.13.2"
 manifest_format = "2.1"
-project_hash = "d04772256dbc78385415b401a500ae5094af66e8"
+project_hash = "0f4a4e22b4728b55537425f549898dd26e4beb07"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -1164,6 +1164,13 @@ git-tree-sha1 = "8d3f213a2dfbb7c78f2b0ea1090e17c8618e8134"
 registries = "General"
 uuid = "46d2c3a1-f734-5fdb-9937-b9b9aeba4221"
 version = "0.2.9"
+
+[[deps.MultipleTesting]]
+deps = ["Distributions", "SpecialFunctions", "StatsBase"]
+git-tree-sha1 = "1e98f8f732e7035c4333135b75605b74f3462b9b"
+registries = "General"
+uuid = "f8716d33-7c4a-5097-896f-ce0ecbd3ef6b"
+version = "0.6.0"
 
 [[deps.NaNMath]]
 deps = ["OpenLibm_jll"]
