@@ -6,7 +6,11 @@
 # (`*Correction.java` and `SystemModel.java` at `e6bcc5c`); at another t,
 # it is the same procedure run at level t.
 
-using MultipleTesting
+# Only the names used: MultipleTesting also exports combine, which would
+# clash with DataFrames' in the scripts that include this file.
+using MultipleTesting:
+    adjust, Bonferroni, BenjaminiHochberg, BenjaminiYekutieli, Holm,
+    PValueAdjustment
 
 """One procedure: its name in the authors' per-run files, the test whose
 raw p-values it adjusts (a key of the records' pvalues, or "tukey"), and
