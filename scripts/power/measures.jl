@@ -8,6 +8,7 @@ using CSV
 using DataFrames
 using JSON
 using Logging
+using Statistics
 
 include("procedures.jl")
 
@@ -39,51 +40,21 @@ end
 section 8, "Power at equal achieved error and per pair")."""
 competitors() = ("HolmTTest", "HolmWilcoxon", "BHWilcoxon", "BonferroniTTest")
 
-"""Count, sum and sum of squares of a quantity over simulations."""
-mutable struct Moments
-    n::Int
-    sum::Float64
-    squares::Float64
+"""A cell size and effect step: what one record file holds."""
+struct Cell
+    systems::Int
+    topics::Int
+    step::Float64
 end
 
-Moments() = Moments(0, 0.0, 0.0)
-
-function add!(moments::Moments, x::Real)
-    moments.n += 1
-    moments.sum += x
-    moments.squares += x^2
-
-    return moments
-end
-
-mean(moments::Moments) = moments.sum / moments.n
-
-"""The Monte Carlo error of the mean: the standard deviation over
-simulations divided by sqrt(n)."""
-function mc_error(moments::Moments)
-    m = mean(moments)
-    variance = (moments.squares - moments.n * m^2) / (moments.n - 1)
-
-    return sqrt(max(variance, 0.0) / moments.n)
-end
-
-"""What a procedure did in one simulation: each measure's value, keyed by
-(measure, distance), distance 0 for a measure over all pairs."""
-function measured(rejected::BitVector, distances::Vector{Int}, step)
-    values = Dict{Tuple{String,Int},Float64}()
-    if step == 0
-        values[("fwer", 0)] = any(rejected)
-    else
-        values[("complete", 0)] = all(rejected)
-        values[("any", 0)] = any(rejected)
-        values[("per_pair", 0)] = sum(rejected) / length(rejected)
-        for d in sort(unique(distances))
-            at = distances .== d
-            values[("per_pair", d)] = sum(rejected[at]) / count(at)
-        end
-    end
-
-    return values
+"""What one record file gave: its cell; one row per simulation,
+procedure, measure and distance, with the measure's value in that
+simulation; and how many of the authors' recorded decisions the adjusted
+p-values did not reproduce."""
+struct FileMeasures
+    cell::Cell
+    values::DataFrame
+    unreproduced::Int
 end
 
 """The distance between a pair's systems, from its key "a,b"."""
@@ -93,92 +64,220 @@ function distance(pair::AbstractString)
     return round(Int, abs(b - a))
 end
 
-"""Lines of a gzipped JSON Lines file, parsed, one at a time."""
-function each_record(f, path)
+"""The lines of a gzipped JSON Lines file, parsed."""
+function read_lines(path::AbstractString)
     stream = GzipDecompressorStream(open(path))
-    for line in eachline(stream)
-        f(JSON.parse(line))
+    lines = [JSON.parse(line) for line in eachline(stream)]
+    close(stream)
+
+    return lines
+end
+
+"""Call `f` with each record of a file and its line in tukey/, checking
+that the two name the same simulation."""
+function each_simulation(f, run::AbstractString, file::AbstractString)
+    library = read_lines(joinpath(run, "tukey", file))
+    stream = GzipDecompressorStream(open(joinpath(run, "records", file)))
+    for (i, line) in enumerate(eachline(stream))
+        record = JSON.parse(line)
+        same = all(
+            x -> record[x] == library[i][x],
+            ("metric", "step", "run", "simulation"),
+        )
+        if !same
+            throw(ErrorException("$file: records and tukey/ do not match"))
+        end
+        f(record, library[i])
     end
     close(stream)
 
     return nothing
 end
 
-"""One record file and its tukey/ counterpart: one cell size and step.
-Returns the cell, the moments of each procedure's measures, those of the
-randomized Tukey HSD's differences with each competitor, and how many of
-the authors' recorded decisions the adjusted p-values at alpha do not
-reproduce."""
-function measure_file(run, file, alpha)
-    library = Any[]
-    each_record(x -> push!(library, x), joinpath(run, "tukey", file))
+"""One procedure's measures in one simulation, as (measure, distance,
+value), distance 0 for a measure over all pairs: the FWER at step 0;
+complete, any-pair and per-pair power, and per-pair power by distance,
+at the other steps."""
+function measured(rejected::BitVector, distances::Vector{Int}, step::Real)
+    if step == 0
+        return [("fwer", 0, Float64(any(rejected)))]
+    end
+    values = [
+        ("complete", 0, Float64(all(rejected))),
+        ("any", 0, Float64(any(rejected))),
+        ("per_pair", 0, mean(rejected)),
+    ]
+    for d in sort(unique(distances))
+        push!(values, ("per_pair", d, mean(rejected[distances .== d])))
+    end
 
-    cell = nothing
-    measures = Dict{Tuple{String,String,Int},Moments}()
-    differences = Dict{Tuple{String,String,Int},Moments}()
+    return values
+end
+
+"""Whether a procedure's rejections give the authors' decision
+(`computeMetric`): at step 0 whether any pair was rejected, at other
+steps whether all were."""
+function reproduces(rejected::BitVector, step::Real, theirs::Integer)
+    decision = step == 0 ? any(rejected) : all(rejected)
+
+    return Int(decision) == theirs
+end
+
+"""The measures of every procedure in one simulation, appended to
+`rows`. Returns how many of the authors' recorded decisions are not
+reproduced, which is checked where the decision was made from the same
+p-values: not for the randomized Tukey HSD, whose p-values here are the
+library's."""
+function evaluate!(
+    rows::Vector,
+    record::AbstractDict,
+    library::AbstractDict,
+    alpha::Real,
+)
+    step = record["step"]
+    pairs = collect(keys(record["pvalues"]["ttest"]))
+    distances = distance.(pairs)
     unreproduced = 0
-    line = 0
-    each_record(joinpath(run, "records", file)) do record
-        line += 1
-        ours = library[line]
-        same = all(
-            x -> record[x] == ours[x],
-            ("metric", "step", "run", "simulation"),
-        )
-        if !same
-            throw(ErrorException("$file: records and tukey/ do not match"))
+    for p in procedures()
+        if p.base == "tukey"
+            source = library["pvalues"]
+        else
+            source = record["pvalues"][p.base]
         end
-        step = record["step"]
-        if isnothing(cell)
-            cell = (
-                systems = length(record["scores"]),
-                topics = length(record["topics"]),
-                step = step,
+        raw = Float64[source[y] for y in pairs]
+        rejected = adjusted(p, raw) .<= alpha
+        for (measure, d, value) in measured(rejected, distances, step)
+            push!(
+                rows,
+                (
+                    simulation = (record["run"], record["simulation"]),
+                    test = p.name,
+                    measure = measure,
+                    distance = d,
+                    value = value,
+                ),
             )
         end
 
-        pairs = collect(keys(record["pvalues"]["ttest"]))
-        distances = distance.(pairs)
-        values = Dict{String,Dict{Tuple{String,Int},Float64}}()
-        for p in procedures()
-            if p.base == "tukey"
-                source = ours["pvalues"]
-            else
-                source = record["pvalues"][p.base]
-            end
-            raw = Float64[source[y] for y in pairs]
-            rejected = adjusted(p, raw) .<= alpha
-            values[p.name] = measured(rejected, distances, step)
-
-            # The authors' decision is checked where it was made from the
-            # same p-values: not for the randomized Tukey HSD, whose
-            # p-values here are the library's.
-            theirs = record["authors"][p.name]
-            if p.base != "tukey" && !isnothing(theirs)
-                n = sum(rejected)
-                decision = step == 0 ? n > 0 : n == length(rejected)
-                if Int(decision) != theirs
-                    unreproduced += 1
-                end
-            end
-        end
-
-        for (name, measured_values) in values
-            for ((measure, d), v) in measured_values
-                key = (name, measure, d)
-                add!(get!(Moments, measures, key), v)
-            end
-        end
-        for competitor in competitors()
-            for ((measure, d), v) in values["Tukey"]
-                key = (competitor, measure, d)
-                difference = v - values[competitor][(measure, d)]
-                add!(get!(Moments, differences, key), difference)
+        theirs = record["authors"][p.name]
+        if p.base != "tukey" && !isnothing(theirs)
+            if !reproduces(rejected, step, theirs)
+                unreproduced += 1
             end
         end
     end
 
-    return (cell, measures, differences, unreproduced)
+    return unreproduced
+end
+
+"""Every procedure's measures in every simulation of one record file."""
+function measure_file(run::AbstractString, file::AbstractString, alpha::Real)
+    rows = NamedTuple[]
+    unreproduced = 0
+    cell = nothing
+    each_simulation(run, file) do record, library
+        if isnothing(cell)
+            cell = Cell(
+                length(record["scores"]),
+                length(record["topics"]),
+                record["step"],
+            )
+        end
+        unreproduced += evaluate!(rows, record, library, alpha)
+    end
+
+    return FileMeasures(cell, DataFrame(rows), unreproduced)
+end
+
+"""The Monte Carlo error of a mean: the standard deviation over
+simulations divided by the square root of their number."""
+mc_error(x::AbstractVector) = std(x) / sqrt(length(x))
+
+"""Cell columns before the others, and distance 0 written as missing."""
+function with_cell(table::DataFrame, cell::Cell)
+    table.distance = [d == 0 ? missing : d for d in table.distance]
+    insertcols!(
+        table,
+        1,
+        :systems => cell.systems,
+        :topics => cell.topics,
+        :step => cell.step,
+    )
+
+    return table
+end
+
+"""Each procedure's measures, averaged over simulations, per cell."""
+function measures_table(results::Vector{FileMeasures})
+    tables = map(results) do result
+        averaged = combine(
+            groupby(result.values, [:test, :measure, :distance]),
+            :value => length => :n,
+            :value => mean => :mean,
+            :value => mc_error => :mc_error,
+        )
+        with_cell(averaged, result.cell)
+    end
+    table = reduce(vcat, tables)
+    sort!(table, [:systems, :topics, :step, :measure, :distance, :test])
+
+    return table
+end
+
+"""The randomized Tukey HSD's paired difference with each competitor,
+averaged over simulations, per cell."""
+function comparisons_table(results::Vector{FileMeasures})
+    tables = map(results) do result
+        wide = unstack(
+            result.values,
+            [:simulation, :measure, :distance],
+            :test,
+            :value,
+        )
+        parts = map(competitors()) do competitor
+            wide.difference = wide.Tukey .- wide[!, competitor]
+            averaged = combine(
+                groupby(wide, [:measure, :distance]),
+                :Tukey => length => :n,
+                :Tukey => mean => :tukey,
+                competitor => mean => :other,
+                :difference => mean => :difference,
+                :difference => mc_error => :mc_error,
+            )
+            insertcols!(averaged, 1, :competitor => competitor)
+        end
+        with_cell(reduce(vcat, parts), result.cell)
+    end
+    table = reduce(vcat, tables)
+    order = [:systems, :topics, :step, :measure, :distance, :competitor]
+    sort!(table, order)
+
+    return table
+end
+
+function main(run::AbstractString, alpha::Float64, output::AbstractString)
+    files = record_files(run)
+    results = Vector{FileMeasures}(undef, length(files))
+    Threads.@threads for i in eachindex(files)
+        results[i] = measure_file(run, files[i], alpha)
+    end
+
+    mkpath(output)
+    CSV.write(joinpath(output, "measures.csv"), measures_table(results))
+    CSV.write(joinpath(output, "comparisons.csv"), comparisons_table(results))
+
+    unreproduced = sum(x -> x.unreproduced, results)
+    msg =
+        "$(length(files)) files; $unreproduced of the authors' " *
+        "decisions not reproduced at alpha $alpha"
+    with_logger(ConsoleLogger(stderr, Logging.Info)) do
+        @info msg
+    end
+    if unreproduced > 0
+        exit(1)
+    end
+
+    return nothing
 end
 
 """Every record file of a run, by its path below records/."""
@@ -192,84 +291,6 @@ function record_files(run::AbstractString)
     end
 
     return sort(files)
-end
-
-distance_or_missing(d) = d == 0 ? missing : d
-
-function tables(results)
-    measures = DataFrame()
-    comparisons = DataFrame()
-    for (cell, moments, differences, _) in results
-        for ((test, measure, d), x) in moments
-            push!(
-                measures,
-                (
-                    systems = cell.systems,
-                    topics = cell.topics,
-                    step = cell.step,
-                    test = test,
-                    measure = measure,
-                    distance = distance_or_missing(d),
-                    n = x.n,
-                    mean = mean(x),
-                    mc_error = mc_error(x),
-                );
-                promote = true,
-            )
-        end
-        for ((competitor, measure, d), x) in differences
-            tukey = moments[("Tukey", measure, d)]
-            other = moments[(competitor, measure, d)]
-            push!(
-                comparisons,
-                (
-                    systems = cell.systems,
-                    topics = cell.topics,
-                    step = cell.step,
-                    competitor = competitor,
-                    measure = measure,
-                    distance = distance_or_missing(d),
-                    n = x.n,
-                    tukey = mean(tukey),
-                    other = mean(other),
-                    difference = mean(x),
-                    mc_error = mc_error(x),
-                );
-                promote = true,
-            )
-        end
-    end
-    order = [:systems, :topics, :step, :measure, :distance]
-    sort!(measures, vcat(order, :test))
-    sort!(comparisons, vcat(order, :competitor))
-
-    return (measures, comparisons)
-end
-
-function main(run::AbstractString, alpha::Float64, output::AbstractString)
-    files = record_files(run)
-    results = Vector{Any}(undef, length(files))
-    Threads.@threads for i in eachindex(files)
-        results[i] = measure_file(run, files[i], alpha)
-    end
-
-    (measures, comparisons) = tables(results)
-    mkpath(output)
-    CSV.write(joinpath(output, "measures.csv"), measures)
-    CSV.write(joinpath(output, "comparisons.csv"), comparisons)
-
-    unreproduced = sum(x -> x[4], results)
-    msg =
-        "$(length(files)) files; $unreproduced of the authors' " *
-        "decisions not reproduced at alpha $alpha"
-    with_logger(ConsoleLogger(stderr, Logging.Info)) do
-        @info msg
-    end
-    if unreproduced > 0
-        exit(1)
-    end
-
-    return nothing
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
