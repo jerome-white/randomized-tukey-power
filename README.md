@@ -1011,6 +1011,65 @@ the score matrices, the pairs' labels and distances, the Holm competitors, the
 ceiling, the per-cell-size verdicts, the calibration's ties and uncertainty, and
 the rules for a test that cannot be calibrated.
 
+#### Findings for #40: per-pair and any-pair power at alpha
+
+From run A (`20261229-005225`), with `scripts/power/run.sh`
+(`results/power/alpha`: `measures.csv`, `comparisons.csv`,
+`verdicts.csv`, and the figures `per_pair.png` and `any.png`). Every
+recorded decision of the authors' code was reproduced from the recorded
+p-values [verified: measures.jl's report]. Of the 72 verdicts, 39 are
+overturned, 28 hold and 5 are mixed [verified: `verdicts.csv`].
+
+- **Against the t-test with Bonferroni or Holm, by any-pair power, the
+  ordering is overturned in all 9 cell sizes**: the randomized Tukey HSD
+  is more likely to find at least one of the differences, by 0.03 to
+  0.23 on average over the counted steps [verified: `verdicts.csv`].
+  The two t-tests' any-pair power is the same at every step (270 lines,
+  none different), since both reject at least one pair exactly when the
+  smallest p-value is at most alpha over the number of pairs [verified:
+  `measures.csv`; reasoned for why].
+- **Against the t-tests, by per-pair power, the curves cross.** At 10
+  topics the randomized Tukey HSD is above at most counted steps; at 30
+  and 50 topics it is above at small effects and below at large ones.
+  At 3 systems and 30 topics against Holm, for instance, it is 0.009 to
+  0.022 above from step 0.005 to 0.050, within 0.005 from 0.055 to
+  0.065, and 0.023 to 0.183 below from 0.070 on [verified:
+  `comparisons.csv`]. The verdicts are overturned (16 of 18) or mixed
+  (2), with averages from 0.075 above to 0.193 below; these are the
+  disagreements between verdict and average that the plan says to look
+  into, and the figure shows the crossing.
+- **Against Wilcoxon with Benjamini-Hochberg or Holm, the ordering mostly
+  holds**: by per-pair power it holds in 17 of 18 cells, 0.12 to 0.43
+  lower on average; by any-pair power in 11 of 18, with 3 mixed and 4
+  overturned. The exceptions are at 10 topics but for one any-pair
+  verdict, mixed, at 3 systems and 30 topics. At 10 systems and
+  10 topics, Wilcoxon with Holm has no power at all, any-pair or
+  per-pair, at any step [verified: `measures.csv`]: with 10 topics its
+  smallest p-value is about 0.0051, above Holm's first threshold of
+  0.05 / 45 = 0.0011 [reasoned], so the verdicts there (overturned)
+  reflect the test's coarseness, not the randomized Tukey HSD's
+  strength. At 5 systems and 10 topics, Wilcoxon with Holm does reject
+  (any-pair power up to 0.91), and by any-pair power the randomized
+  Tukey HSD is above it at every counted step, while by per-pair power
+  it is below [verified: `verdicts.csv`].
+- **The randomized Tukey HSD's per-pair power is not near zero at 5 and
+  10 systems**: it reaches 0.28 to 0.64 at step 0.15, and question 1's
+  second part fails in all six cells [verified: `measures.csv`, judge.jl's
+  report]. Its complete power there is 0 at every step [verified], as
+  the paper reports: "virtually no power" holds of complete power only.
+  Its per-pair curves level off at 5 and 10 systems while the others
+  keep rising (`per_pair.png`), perhaps because it misses close pairs
+  [reasoned, not checked]; per-pair power by distance can tell, and is
+  left to #42.
+
+So the paper's ordering depends on the measure. By complete power, the
+randomized Tukey HSD is the weakest; by per-pair and any-pair power, it
+stays weaker than Wilcoxon with BH or Holm, except where the Wilcoxon
+tests are too coarse to reject, but is not weaker than the t-tests with
+Bonferroni or Holm, crossing them by effect size. Part of its advantage
+over those t-tests may be calibration: their FWER at alpha is well below
+0.05 (Figure 1), and #39 compares the tests at equal achieved error.
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
