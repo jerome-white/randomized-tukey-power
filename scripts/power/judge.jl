@@ -6,6 +6,7 @@ using ArgParse
 using CSV
 using DataFrames
 using Logging
+using Statistics
 
 function parse_cli(args)
     s = ArgParseSettings(description = "Judge the comparisons.")
@@ -73,6 +74,24 @@ function adjacent(f, classes::AbstractVector)
     return false
 end
 
+"""The average difference over the steps that count (below, level or
+above), and its Monte Carlo error: the square root of the sum of the
+steps' squared errors over their number, the steps being separate
+simulations. A descriptive summary that decides nothing (README section
+8); missing where no step counts."""
+function average(steps::AbstractDataFrame)
+    counted = filter(x -> x.class in ("below", "level", "above"), steps)
+    k = nrow(counted)
+    if k == 0
+        return (average = missing, average_error = missing)
+    end
+
+    return (
+        average = mean(counted.difference),
+        average_error = sqrt(sum(counted.mc_error .^ 2)) / k,
+    )
+end
+
 """The verdict over one measure, competitor and cell size's steps, in
 order: overturned if two adjacent steps are above; holds if no two
 adjacent steps are level or above; mixed otherwise; not judged if no
@@ -119,6 +138,7 @@ function judge_comparisons(
             left_out = count(==("left out"), x.class),
             not_counted = count(==("not counted"), x.class),
             verdict = verdict(x.class),
+            average(x)...,
         )
     end
 
