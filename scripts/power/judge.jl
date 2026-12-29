@@ -46,7 +46,7 @@ end
 
 """below, above or level by the margin; left out below the power floor
 or above the ceiling."""
-function classify(row, margin, power, ceiling)
+function classify(row::DataFrameRow, margin::Real, power::Real, ceiling::Real)
     if max(row.tukey, row.other) <= power
         return "not counted"
     elseif min(row.tukey, row.other) > ceiling
@@ -90,7 +90,13 @@ function verdict(classes::AbstractVector{String})
     return "mixed"
 end
 
-function judge_comparisons(comparisons, margin, power, ceiling, max_step)
+function judge_comparisons(
+    comparisons::DataFrame,
+    margin::Real,
+    power::Real,
+    ceiling::Real,
+    max_step::Real,
+)
     judged = filter(
         x -> 0 < x.step <= max_step + 1e-9 &&
              x.measure in ("any", "per_pair") &&
@@ -121,7 +127,12 @@ end
 """Question 1's second part: at 5 and 10 systems, whether the randomized
 Tukey HSD's per-pair power is above the power floor by more than the
 margin at two adjacent steps."""
-function near_zero(measures, margin, power, max_step)
+function near_zero(
+    measures::DataFrame,
+    margin::Real,
+    power::Real,
+    max_step::Real,
+)
     tukey = filter(
         x -> x.test == "Tukey" &&
              x.measure == "per_pair" &&
@@ -139,7 +150,7 @@ function near_zero(measures, margin, power, max_step)
     end
 end
 
-function main(parsed)
+function main(parsed::AbstractDict)
     measures = DataFrame(CSV.File(parsed["measures"]))
     comparisons = DataFrame(CSV.File(parsed["comparisons"]))
     margin = parsed["margin"]
