@@ -985,6 +985,25 @@ out is reported. The rules:
   difference, using both runs' errors. A failure is reported; it does
   not stop the analysis.
 
+Clarified on 2026-12-29, after the runs and before any power comparison
+was computed (issue #68):
+
+- A verdict follows the rule as written: isolated steps above, none
+  adjacent to another, leave the ordering holding, since a single step
+  cannot decide it. A verdict is always reported with its counts of
+  below, level, above and left out, never alone.
+- Per-pair power by the distance between the pair's systems is
+  reported, not judged. Whether the randomized Tukey HSD misses close
+  pairs is a question for issue #42 (section 4, item 6).
+- As a descriptive summary that decides nothing, each verdict is
+  reported with the average difference between the randomized Tukey
+  HSD's power and the competitor's over the steps that count, and its
+  Monte Carlo error: the square root of the sum of the steps' squared
+  errors, divided by their number, the steps being separate
+  simulations. Where the verdict and the average disagree, for instance
+  a verdict that holds with an average near zero, the curves may cross;
+  the report says so and looks at them.
+
 These are findings about the paper's measurement, reported beside the
 replication's verdict; they do not change it. Recorded on 2026-12-28, before
 either run; revised the same day, before either run, after a review that added
