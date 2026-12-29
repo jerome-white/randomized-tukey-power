@@ -157,12 +157,12 @@ function main(parsed)
 
     zero = near_zero(measures, margin, power, max_step)
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
-        for x in eachrow(combine(groupby(verdicts, :verdict), nrow => :n))
-            @info "verdict $(x.verdict): $(x.n)"
+        for row in eachrow(combine(groupby(verdicts, :verdict), nrow => :n))
+            @info "verdict $(row.verdict): $(row.n)"
         end
-        for x in eachrow(zero)
-            (systems, topics, largest) = (x.systems, x.topics, x.largest)
-            @info "per-pair power near zero" systems topics largest x.holds
+        for row in eachrow(zero)
+            (systems, topics, largest) = (row.systems, row.topics, row.largest)
+            @info "per-pair power near zero" systems topics largest row.holds
         end
     end
 

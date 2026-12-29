@@ -140,21 +140,21 @@ function measure_file(run, file, alpha)
         pairs = collect(keys(record["pvalues"]["ttest"]))
         distances = distance.(pairs)
         values = Dict{String,Dict{Tuple{String,Int},Float64}}()
-        for x in procedures()
-            if x.base == "tukey"
+        for p in procedures()
+            if p.base == "tukey"
                 source = ours["pvalues"]
             else
-                source = record["pvalues"][x.base]
+                source = record["pvalues"][p.base]
             end
             raw = Float64[source[y] for y in pairs]
-            rejected = adjusted(x.correction, raw) .<= alpha
-            values[x.name] = measured(rejected, distances, step)
+            rejected = adjusted(p.correction, raw) .<= alpha
+            values[p.name] = measured(rejected, distances, step)
 
             # The authors' decision is checked where it was made from the
             # same p-values: not for the randomized Tukey HSD, whose
             # p-values here are the library's.
-            theirs = record["authors"][x.name]
-            if x.base != "tukey" && !isnothing(theirs)
+            theirs = record["authors"][p.name]
+            if p.base != "tukey" && !isnothing(theirs)
                 n = sum(rejected)
                 decision = step == 0 ? n > 0 : n == length(rejected)
                 if Int(decision) != theirs
