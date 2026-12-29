@@ -13,9 +13,10 @@ authors' twelve procedures in the order of their per-run files: the
 t-test and the Wilcoxon test unadjusted and with Bonferroni, Holm,
 Benjamini-Hochberg and Benjamini-Yekutieli, the randomized Tukey HSD,
 and ANOVA with Tukey. It turns each simulation's raw p-values into
-adjusted p-values, so that a procedure at threshold `t` rejects the
-pairs whose adjusted p-value is at most `t`: at `t` = alpha the authors'
-decision, at another `t` the same procedure at level `t`.
+adjusted p-values, with MultipleTesting.jl, so that a procedure at
+threshold `t` rejects the pairs whose adjusted p-value is at most `t`:
+at `t` = alpha the authors' decision, at another `t` the same procedure
+at level `t`.
 
 ## Measures
 
@@ -25,7 +26,8 @@ julia --project=. --threads=auto scripts/power/measures.jl \
 ```
 
 Reads every record file of RUN with its `tukey/` counterpart, one file
-per thread, and writes two CSVs to OUTPUT:
+per thread, evaluates every procedure in every simulation, averages the
+per-simulation values with DataFrames, and writes two CSVs to OUTPUT:
 
 - `measures.csv`: one line per cell size, step, procedure and measure,
   with the number of simulations, the mean and its Monte Carlo error
