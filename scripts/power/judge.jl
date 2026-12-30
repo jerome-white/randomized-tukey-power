@@ -5,6 +5,7 @@
 using ArgParse
 using CSV
 using DataFrames
+using LinearAlgebra
 using Logging
 using Statistics
 
@@ -91,7 +92,7 @@ function average(steps::AbstractDataFrame)
         average = average_error = missing
     else
         average = mean(counted.difference)
-        average_error = sqrt(sum(counted.mc_error .^ 2)) / k
+        average_error = norm(counted.mc_error) / k
     end
 
     return (average=average, average_error=average_error)
@@ -251,7 +252,7 @@ function check_calibration(
         checked,
         [:mean_here, :fwer_there] => ((x, y) -> x .- y) => :difference,
         [:mc_error_here, :mc_error_there] =>
-        ByRow((x, y) -> margin * sqrt(x^2 + y^2)) => :bound,
+        ByRow((x, y) -> margin * norm((x, y))) => :bound,
     )
     checked = transform(
         checked,
