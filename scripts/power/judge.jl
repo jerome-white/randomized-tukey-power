@@ -51,7 +51,7 @@ end
 
 """below, above or level by the margin; left out below the power floor
 or above the ceiling."""
-function classify(row::DataFrameRow, margin::Real, power::Real, ceiling::Real)
+function classify(row::NamedTuple, margin::Real, power::Real, ceiling::Real)
     if max(row.tukey, row.other) <= power
         return "not counted"
     elseif min(row.tukey, row.other) > ceiling
@@ -127,9 +127,11 @@ function judge_comparisons(
              ismissing(x.distance),
         comparisons,
     )
-    judged.class = [
-        classify(x, margin, power, ceiling) for x in eachrow(judged)
-    ]
+    judged = transform(
+        judged,
+        AsTable([:tukey, :other, :difference, :mc_error]) =>
+            ByRow(x -> classify(x, margin, power, ceiling)) => :class,
+    )
     # Needed: a verdict looks at adjacent steps, so each comparison's
     # steps must be in order.
     sort!(judged, :step)
@@ -177,29 +179,56 @@ function near_zero(
     end
 end
 
-"""The calibration's rules on the verdicts (README section 8, "The
-calibration"): where the randomized Tukey HSD or the competitor is not
-calibratable in a cell size, the verdict is "not calibratable"; where
-either achieves an FWER below the floor, it is "below floor", its counts
-reported but deciding nothing."""
-function calibrate!(verdicts::DataFrame, thresholds::DataFrame)
-    status = Dict(
-        (row.test, row.systems, row.topics) => row.status for
-        row in eachrow(thresholds)
-    )
-    for row in eachrow(verdicts)
-        both = [
-            status[(x, row.systems, row.topics)] for
-            x in ("Tukey", row.competitor)
-        ]
-        if "not calibratable" in both
-            row.verdict = "not calibratable"
-        elseif "below floor" in both
-            row.verdict = "below floor"
-        end
+"""A verdict under the calibration's rules (README section 8, "The
+calibration"), given the statuses of the randomized Tukey HSD and the
+competitor: "not calibratable" if either is, "below floor" if either
+achieves an FWER below the floor, its counts reported but deciding
+nothing, and the verdict otherwise."""
+function calibrated(
+    verdict::AbstractString,
+    tukey::AbstractString,
+    other::AbstractString,
+)
+    statuses = (tukey, other)
+    if "not calibratable" in statuses
+        return "not calibratable"
+    elseif "below floor" in statuses
+        return "below floor"
     end
 
-    return verdicts
+    return verdict
+end
+
+"""The verdicts under the calibration's rules, from each procedure's
+status in thresholds.csv."""
+function calibrate(verdicts::DataFrame, thresholds::DataFrame)
+    cell = [:systems, :topics]
+    tukey = select(
+        filter(x -> x.test == "Tukey", thresholds),
+        cell...,
+        :status => :tukey_status,
+    )
+    other = select(
+        thresholds,
+        cell...,
+        :test => :competitor,
+        :status => :other_status,
+    )
+
+    joined = leftjoin(verdicts, tukey, on = cell, order = :left)
+    joined = leftjoin(
+        joined,
+        other,
+        on = [cell; :competitor],
+        order = :left,
+    )
+    joined = transform(
+        joined,
+        [:verdict, :tukey_status, :other_status] =>
+            ByRow(calibrated) => :verdict,
+    )
+
+    return select(joined, Not([:tukey_status, :other_status]))
 end
 
 """The calibration's check: each procedure's FWER at its threshold in
@@ -249,7 +278,7 @@ function main(parsed::AbstractDict)
     checked = nothing
     if !isnothing(parsed["thresholds"])
         thresholds = DataFrame(CSV.File(parsed["thresholds"]))
-        calibrate!(verdicts, thresholds)
+        verdicts = calibrate(verdicts, thresholds)
         checked = check_calibration(measures, thresholds, margin)
     end
     CSV.write(stdout, verdicts)
