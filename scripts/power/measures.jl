@@ -190,16 +190,18 @@ mc_error(x::AbstractVector) = std(x) / sqrt(length(x))
 
 """Cell columns before the others, and distance 0 written as missing."""
 function with_cell(table::DataFrame, cell::Cell)
-    table.distance = [d == 0 ? missing : d for d in table.distance]
-    insertcols!(
+    table = transform(
+        table,
+        :distance => ByRow(x -> x == 0 ? missing : x) => :distance,
+    )
+
+    return insertcols(
         table,
         1,
         :systems => cell.systems,
         :topics => cell.topics,
         :step => cell.step,
     )
-
-    return table
 end
 
 """Each procedure's measures, averaged over simulations, per cell."""
@@ -227,16 +229,19 @@ function comparisons_table(results::Vector{FileMeasures})
             :value,
         )
         parts = map(competitors()) do competitor
-            wide.difference = wide.Tukey .- wide[!, competitor]
+            paired = transform(
+                wide,
+                ["Tukey", competitor] => ((x, y) -> x .- y) => :difference,
+            )
             averaged = combine(
-                groupby(wide, [:measure, :distance]),
+                groupby(paired, [:measure, :distance]),
                 :Tukey => length => :n,
                 :Tukey => mean => :tukey,
                 competitor => mean => :other,
                 :difference => mean => :difference,
                 :difference => mc_error => :mc_error,
             )
-            insertcols!(averaged, 1, :competitor => competitor)
+            insertcols(averaged, 1, :competitor => competitor)
         end
         with_cell(reduce(vcat, parts), result.cell)
     end
