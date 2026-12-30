@@ -53,6 +53,7 @@ function classify(row::DataFrameRow, margin::Real, power::Real, ceiling::Real)
     elseif min(row.tukey, row.other) > ceiling
         return "left out"
     end
+
     bound = margin * row.mc_error
     if row.difference < -bound
         return "below"
@@ -83,13 +84,13 @@ function average(steps::AbstractDataFrame)
     counted = filter(x -> x.class in ("below", "level", "above"), steps)
     k = nrow(counted)
     if k == 0
-        return (average = missing, average_error = missing)
+        average = average_error = missing
+    else
+        average = mean(counted.difference)
+        average_error = sqrt(sum(counted.mc_error .^ 2)) / k
     end
 
-    return (
-        average = mean(counted.difference),
-        average_error = sqrt(sum(counted.mc_error .^ 2)) / k,
-    )
+    return (average=average, average_error=average_error)
 end
 
 """The verdict over one measure, competitor and cell size's steps, in
@@ -194,8 +195,13 @@ function main(parsed::AbstractDict)
             @info "verdict $(row.verdict): $(row.n)"
         end
         for row in eachrow(zero)
-            (systems, topics, largest) = (row.systems, row.topics, row.largest)
-            @info "per-pair power near zero" systems topics largest row.holds
+            @info(
+                "per-pair power near zero",
+                row.systems,
+                row.topics,
+                row.largest,
+                row.holds,
+            )
         end
     end
 
