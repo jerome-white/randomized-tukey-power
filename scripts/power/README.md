@@ -9,16 +9,21 @@ records and the library's randomized Tukey HSD p-values
 ## Running it
 
 ```bash
-scripts/power/run.sh -r RUN -o OUTPUT
+scripts/power/run.sh -r RUN [-c CALIBRATION] -o OUTPUT
 ```
 
 Runs `measures.jl` at alpha 0.05, then `judge.jl` with the plan's margin
 (3), power floor (0.1), ceiling (0.95) and last step (0.15), set at the
 top of the script, writing the three CSVs and a log (the date, the
-commit, the run, and what both scripts report) to OUTPUT. The analysis
-of run A at alpha is `results/power/alpha`, from
+commit, the runs, and what the scripts report) to OUTPUT. With `-c`, it
+first runs `thresholds.jl` on CALIBRATION at the plan's level (0.05) and
+floor (0.04), writes `thresholds.csv` to OUTPUT, and measures and judges
+at those thresholds instead of alpha.
+
+The analysis of run A at alpha is `results/power/alpha`, from
 `-r results/reduced/20261229-005225`, made before the script wrote a
-log.
+log. The analysis at equal achieved error (#39) is
+`-r results/reduced/20261229-005225 -c results/reduced/20261229-050235`.
 
 ## The procedures
 
@@ -30,14 +35,48 @@ and ANOVA with Tukey. It turns each simulation's raw p-values into
 adjusted p-values, with MultipleTesting.jl, so that a procedure at
 threshold `t` rejects the pairs whose adjusted p-value is at most `t`:
 at `t` = alpha the authors' decision, at another `t` the same procedure
-at level `t`.
+at level `t`. [records.jl](records.jl), also included, reads a run's
+record files with their `tukey/` counterparts.
+
+## Thresholds
+
+```bash
+julia --project=. --threads=auto scripts/power/thresholds.jl \
+    --run CALIBRATION --level 0.05 --floor 0.04 --output thresholds.csv
+```
+
+Reads the simulations at step 0 of CALIBRATION (run B) and, for each
+cell size and procedure, takes the smallest adjusted p-value of each
+simulation: the procedure rejects some pair at threshold `t` exactly
+when it is at most `t`. The threshold is the largest of these observed
+values at which the share of simulations rejecting, the FWER, is at
+most `--level` (README section 8, "The calibration"); taking it at an
+observed value, not at a quantile, keeps tied p-values together. One
+line per cell size and procedure gives the threshold, the FWER it
+achieves with its Monte Carlo error, and a status:
+
+- `calibrated`;
+- `below floor`: the achieved FWER is under `--floor`, so the
+  procedure is not at equal achieved error;
+- `not calibratable`: even the smallest observed value gives an FWER
+  above `--level`; the threshold is empty and the procedure rejects
+  nothing.
+
+Standard error gives the tally and each procedure that is not
+calibrated.
 
 ## Measures
 
 ```bash
 julia --project=. --threads=auto scripts/power/measures.jl \
     --run RUN --alpha 0.05 --output OUTPUT
+julia --project=. --threads=auto scripts/power/measures.jl \
+    --run RUN --thresholds thresholds.csv --output OUTPUT
 ```
+
+With `--alpha`, every procedure rejects at alpha; with `--thresholds`,
+each at its own threshold in each cell size, from `thresholds.jl`. One
+of the two is required.
 
 Reads every record file of RUN with its `tukey/` counterpart, one file
 per thread, evaluates every procedure in every simulation, averages the
@@ -62,14 +101,16 @@ per-simulation values with DataFrames, and writes two CSVs to OUTPUT:
 It checks the adjusted p-values at alpha against the authors' recorded
 decisions, for every procedure but the randomized Tukey HSD, whose
 p-values here are the library's; it exits with 1 if any differs. The
-CSVs are averages over runs and name no TREC run.
+check is made at alpha only, where the authors' decisions were made.
+The CSVs are averages over runs and name no TREC run.
 
 ## Verdicts
 
 ```bash
 julia --project=. scripts/power/judge.jl \
     --measures OUTPUT/measures.csv --comparisons OUTPUT/comparisons.csv \
-    --margin 3 --power 0.1 --ceiling 0.95 --max-step 0.15
+    --margin 3 --power 0.1 --ceiling 0.95 --max-step 0.15 \
+    [--thresholds thresholds.csv]
 ```
 
 Applies the plan's rules to any-pair and per-pair power over all pairs,
@@ -90,3 +131,14 @@ The verdicts go to standard output as CSV. Standard error gives their
 tally, and question 1's second part: whether the randomized Tukey HSD's
 per-pair power at 5 and 10 systems exceeds `--power` by the margin at two
 adjacent steps.
+
+With `--thresholds`, the measures having been made at those thresholds,
+the calibration's rules apply: where the randomized Tukey HSD or the
+competitor is not calibratable in a cell size, the verdict is `not
+calibratable`; where either is below the floor, it is `below floor`,
+its counts reported but deciding nothing. Standard error then also
+gives the plan's check of the calibration: each procedure's FWER at its
+threshold in the judged run against the FWER it achieved in the
+calibration run, within the margin times both runs' errors, with each
+failure. A failure is reported and does not stop the analysis.
+Question 1's second part is reported too but belongs to alpha.
