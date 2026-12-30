@@ -21,14 +21,20 @@ function parse_cli(args)
         required = true
         arg_type = String
 
-        "--alpha"
-        help = "Threshold at which every procedure rejects"
-        required = true
-        arg_type = Float64
-
         "--output"
         help = "Folder to write measures.csv and comparisons.csv to"
         required = true
+        arg_type = String
+    end
+
+    add_arg_group!(s, "threshold", exclusive = true, required = true)
+    @add_arg_table! s begin
+        "--alpha"
+        help = "Threshold at which every procedure rejects"
+        arg_type = Float64
+
+        "--thresholds"
+        help = "thresholds.csv from thresholds.jl: each procedure's own"
         arg_type = String
     end
 
@@ -83,6 +89,22 @@ function measured(rejected::BitVector, distances::Vector{Int}, step::Real)
     return values
 end
 
+"""Each procedure's threshold in a cell size: alpha for every one."""
+function limits(alpha::Real, systems::Integer, topics::Integer)
+    return Dict(p.name => Float64(alpha) for p in procedures())
+end
+
+"""Each procedure's threshold in a cell size: its calibrated one, from
+thresholds.jl. A procedure that is not calibratable there rejects
+nothing."""
+function limits(thresholds::DataFrame, systems::Integer, topics::Integer)
+    rows = filter(x -> x.systems == systems && x.topics == topics, thresholds)
+
+    return Dict(
+        row.test => coalesce(row.threshold, -Inf) for row in eachrow(rows)
+    )
+end
+
 """Whether a procedure's rejections give the authors' decision
 (`computeMetric`): at step 0 whether any pair was rejected, at other
 steps whether all were."""
@@ -95,13 +117,14 @@ end
 """The measures of every procedure in one simulation, appended to
 `rows`. Returns how many of the authors' recorded decisions are not
 reproduced, which is checked where the decision was made from the same
-p-values: not for the randomized Tukey HSD, whose p-values here are the
-library's."""
+p-values and at the same threshold: not for the randomized Tukey HSD,
+whose p-values here are the library's, and only if `check`."""
 function evaluate!(
     rows::Vector,
     record::AbstractDict,
     library::AbstractDict,
-    alpha::Real,
+    limit::AbstractDict,
+    check::Bool,
 )
     step = record["step"]
     pairs = collect(keys(record["pvalues"]["ttest"]))
@@ -109,7 +132,7 @@ function evaluate!(
     unreproduced = 0
     for p in procedures()
         raw = raw_pvalues(p, record, library, pairs)
-        rejected = adjusted(p, raw) .<= alpha
+        rejected = adjusted(p, raw) .<= limit[p.name]
         for (measure, d, value) in measured(rejected, distances, step)
             push!(
                 rows,
@@ -124,7 +147,7 @@ function evaluate!(
         end
 
         theirs = record["authors"][p.name]
-        if p.base != "tukey" && !isnothing(theirs)
+        if check && p.base != "tukey" && !isnothing(theirs)
             if !reproduces(rejected, step, theirs)
                 unreproduced += 1
             end
@@ -134,11 +157,18 @@ function evaluate!(
     return unreproduced
 end
 
-"""Every procedure's measures in every simulation of one record file."""
-function measure_file(run::AbstractString, file::AbstractString, alpha::Real)
+"""Every procedure's measures in every simulation of one record file, at
+alpha or at the calibrated thresholds; the authors' decisions are
+checked at alpha."""
+function measure_file(
+    run::AbstractString,
+    file::AbstractString,
+    source::Union{Real,DataFrame},
+)
     rows = NamedTuple[]
     unreproduced = 0
     cell = nothing
+    limit = nothing
     each_simulation(run, file) do record, library
         if isnothing(cell)
             cell = Cell(
@@ -146,8 +176,9 @@ function measure_file(run::AbstractString, file::AbstractString, alpha::Real)
                 length(record["topics"]),
                 record["step"],
             )
+            limit = limits(source, cell.systems, cell.topics)
         end
-        unreproduced += evaluate!(rows, record, library, alpha)
+        unreproduced += evaluate!(rows, record, library, limit, source isa Real)
     end
 
     return FileMeasures(cell, DataFrame(rows), unreproduced)
@@ -212,11 +243,18 @@ function comparisons_table(results::Vector{FileMeasures})
     return reduce(vcat, tables)
 end
 
-function main(run::AbstractString, alpha::Float64, output::AbstractString)
+function main(parsed::AbstractDict)
+    (run, output) = (parsed["run"], parsed["output"])
+    source = if isnothing(parsed["thresholds"])
+        parsed["alpha"]
+    else
+        DataFrame(CSV.File(parsed["thresholds"]))
+    end
+
     files = record_files(run)
     results = Vector{FileMeasures}(undef, length(files))
     Threads.@threads for i in eachindex(files)
-        results[i] = measure_file(run, files[i], alpha)
+        results[i] = measure_file(run, files[i], source)
     end
 
     mkpath(output)
@@ -224,9 +262,13 @@ function main(run::AbstractString, alpha::Float64, output::AbstractString)
     CSV.write(joinpath(output, "comparisons.csv"), comparisons_table(results))
 
     unreproduced = sum(x -> x.unreproduced, results)
-    msg =
+    msg = if source isa Real
         "$(length(files)) files; $unreproduced of the authors' " *
-        "decisions not reproduced at alpha $alpha"
+        "decisions not reproduced at alpha $source"
+    else
+        "$(length(files)) files at the calibrated thresholds; the " *
+        "authors' decisions are checked at alpha only"
+    end
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
         @info msg
     end
@@ -238,6 +280,5 @@ function main(run::AbstractString, alpha::Float64, output::AbstractString)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    parsed = parse_cli(ARGS)
-    main(parsed["run"], parsed["alpha"], parsed["output"])
+    main(parse_cli(ARGS))
 end
