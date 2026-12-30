@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# The power analysis of a run at alpha: measures.jl, then judge.jl. See
-# README.md.
+# The power analysis of a run, at alpha or at thresholds calibrated on
+# another run: thresholds.jl if calibrated, measures.jl, then judge.jl.
+# See README.md.
 #
 
 set -eu
@@ -14,20 +15,24 @@ export JULIA_NUM_THREADS=auto
 # The plan's values (README section 8, "Power at equal achieved error and
 # per pair").
 _alpha=0.05
+_floor=0.04
 _margin=3
 _power=0.1
 _ceiling=0.95
 _max_step=0.15
 
-while getopts 'r:o:h' option; do
+while getopts 'r:c:o:h' option; do
     case $option in
         r) _run=$OPTARG ;;
+        c) _calibration=$OPTARG ;;
         o) _output=$OPTARG ;;
         h)
             cat <<EOF
-Usage: $0 -r RUN -o OUTPUT
+Usage: $0 -r RUN [-c CALIBRATION] -o OUTPUT
  -r Folder of a run with records/ and tukey/
- -o Folder to write measures.csv, comparisons.csv, verdicts.csv and log to
+ -c Run at step 0 to calibrate the thresholds on; without it, alpha
+ -o Folder to write measures.csv, comparisons.csv, verdicts.csv and log
+    to, and thresholds.csv if calibrated
 EOF
             exit 0
             ;;
@@ -47,10 +52,28 @@ cat <<EOF >> $_output/log
 date: `date --utc +%Y-%m-%dT%H:%M:%SZ`
 commit: `git describe --always --dirty --abbrev=40`
 run: $_run
+calibration: ${_calibration:-none}
 EOF
+
+# The threshold options of measures.jl and judge.jl: alpha, or the
+# thresholds calibrated on the other run.
+if [ -z ${_calibration:-} ]; then
+    _measure_at="--alpha $_alpha"
+    _judge_at=
+else
+    julia $ROOT/scripts/power/thresholds.jl \
+        --run $_calibration \
+        --level $_alpha \
+        --floor $_floor \
+        --output $_output/thresholds.csv \
+        2>> $_output/log
+    _measure_at="--thresholds $_output/thresholds.csv"
+    _judge_at=$_measure_at
+fi
+
 julia $ROOT/scripts/power/measures.jl \
     --run $_run \
-    --alpha $_alpha \
+    $_measure_at \
     --output $_output \
     2>> $_output/log
 julia $ROOT/scripts/power/judge.jl \
@@ -60,5 +83,6 @@ julia $ROOT/scripts/power/judge.jl \
     --power $_power \
     --ceiling $_ceiling \
     --max-step $_max_step \
+    $_judge_at \
     > $_output/verdicts.csv \
     2>> $_output/log
