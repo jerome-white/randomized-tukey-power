@@ -211,18 +211,23 @@ function check_calibration(
     margin::Real,
 )
     here = filter(x -> x.measure == "fwer", measures)
+
     checked = innerjoin(
         select(here, :systems, :topics, :test, :mean, :mc_error),
         dropmissing(thresholds, :threshold),
         on = [:systems, :topics, :test],
         renamecols = "_here" => "_there",
     )
-    checked.difference = checked.mean_here .- checked.fwer_there
-    checked.bound = [
-        margin * sqrt(x.mc_error_here^2 + x.mc_error_there^2) for
-        x in eachrow(checked)
-    ]
-    checked.passes = abs.(checked.difference) .<= checked.bound
+    checked = transform(
+        checked,
+        [:mean_here, :fwer_there] => ((m, f) -> m .- f) => :difference,
+        [:mc_error_here, :mc_error_there] =>
+        ByRow((e1, e2) -> margin * sqrt(e1^2 + e2^2)) => :bound,
+    )
+    checked = transform(
+        checked,
+        [:difference, :bound] => ByRow((d, b) -> abs(d) <= b) => :passes,
+    )
 
     return checked
 end
