@@ -45,6 +45,10 @@ function parse_cli(args)
         "--thresholds"
         help = "thresholds.csv, if the measures are at its thresholds"
         arg_type = String
+
+        "--bootstrap"
+        help = "bootstrap.csv, to add the thresholds' uncertainty"
+        arg_type = String
     end
 
     return parse_args(args, s)
@@ -115,8 +119,42 @@ function verdict(classes::AbstractVector{String})
     return "mixed"
 end
 
+"""The comparisons as they are, without a bootstrap."""
+with_bootstrap(judged::DataFrame, bootstrap::Nothing) = judged
+
+"""The comparisons with the thresholds' own uncertainty, from
+bootstrap.jl, added to each error: the total error is the root sum of
+squares of the paired error and the bootstrap's standard deviation
+(README section 8, "The calibration"). Every comparison must have its
+bootstrap, made at the same thresholds: the bootstrap's difference at
+the full-sample thresholds must be the comparison's own."""
+function with_bootstrap(judged::DataFrame, bootstrap::DataFrame)
+    joined = innerjoin(
+        judged,
+        rename(bootstrap, :difference => :bootstrap_difference),
+        on = [:competitor, :systems, :topics, :step, :measure],
+        order = :left,
+    )
+    if nrow(joined) != nrow(judged)
+        throw(ErrorException("comparisons without a bootstrap"))
+    end
+    gap = maximum(abs.(joined.difference .- joined.bootstrap_difference))
+    if gap > 1e-12
+        throw(ErrorException("bootstrap at other thresholds: gap $gap"))
+    end
+
+    joined = transform(
+        joined,
+        [:mc_error, :threshold_variance] =>
+            ByRow((x, y) -> norm((x, sqrt(y)))) => :mc_error,
+    )
+
+    return select(joined, Not([:bootstrap_difference, :threshold_variance]))
+end
+
 function judge_comparisons(
     comparisons::DataFrame,
+    bootstrap::Union{DataFrame,Nothing},
     margin::Real,
     power::Real,
     ceiling::Real,
@@ -128,6 +166,7 @@ function judge_comparisons(
              ismissing(x.distance),
         comparisons,
     )
+    judged = with_bootstrap(judged, bootstrap)
     judged = transform(
         judged,
         AsTable([:tukey, :other, :difference, :mc_error]) =>
@@ -268,9 +307,15 @@ function main(parsed::AbstractDict)
     margin = parsed["margin"]
     power = parsed["power"]
     max_step = parsed["max-step"]
+    bootstrap = if isnothing(parsed["bootstrap"])
+        nothing
+    else
+        DataFrame(CSV.File(parsed["bootstrap"]))
+    end
 
     verdicts = judge_comparisons(
         comparisons,
+        bootstrap,
         margin,
         power,
         parsed["ceiling"],
