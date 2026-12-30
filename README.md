@@ -1118,8 +1118,8 @@ verdict near the margin may change once it is added. From run A
   lower at most steps up to 0.075, by up to 0.037, and higher at most
   steps from 0.080 on, by up to 0.023, where the t-test levels off near
   0.95 [verified: `comparisons.csv`]. Only at 10 systems and 10 topics
-  is it above at most steps. These verdicts are the ones nearest the margin, and the
-  likeliest to change with #71's errors [reasoned].
+  is it above at most steps. These verdicts are the ones nearest the
+  margin, and the likeliest to change with #71's errors [reasoned].
 - **Against Wilcoxon with BH or Holm, by any-pair power, the ordering
   holds or is mixed** in every cell size that is judged, including 10
   systems and 10 topics against BH, overturned at alpha [verified:
