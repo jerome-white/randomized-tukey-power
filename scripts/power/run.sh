@@ -53,10 +53,22 @@ fi
 
 mkdir --parents $_output
 
+# The commit the analysis runs at, dirty only if its code differs from
+# it: results written by an earlier analysis do not count.
+commit=`git rev-parse HEAD`
+code=(
+    $ROOT/scripts/power
+    $ROOT/Project.toml
+    $ROOT/Manifest.toml
+)
+if [ -n "`git status --porcelain -- ${code[@]}`" ]; then
+    commit=$commit-dirty
+fi
+
 record=$_output/run.json
 jq --null-input \
    --arg start `now` \
-   --arg commit `git describe --always --dirty --abbrev=40` \
+   --arg commit $commit \
    --arg julia "`julia --version`" \
    --arg threads `julia --eval 'print(Threads.nthreads())'` \
    --arg run $_run \
