@@ -56,8 +56,12 @@ mkdir --parents $_output
 # The commit the analysis runs at, dirty only if its code differs from
 # it: results written by an earlier analysis do not count.
 commit=`git rev-parse HEAD`
-code="$ROOT/scripts/power $ROOT/Project.toml $ROOT/Manifest.toml"
-if [ -n "`git status --porcelain -- $code`" ]; then
+code=(
+    $ROOT/scripts/power
+    $ROOT/Project.toml
+    $ROOT/Manifest.toml
+)
+if [ -n "`git status --porcelain -- ${code[@]}`" ]; then
     commit=$commit-dirty
 fi
 
