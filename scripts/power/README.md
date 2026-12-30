@@ -23,8 +23,8 @@ floor (0.04), writes `thresholds.csv` to OUTPUT, and measures and judges
 at those thresholds instead of alpha.
 
 The analysis of run A at alpha is `results/power/alpha`, from
-`-r results/reduced/20261229-005225`, made before the script wrote a
-log. The analysis at equal achieved error (#39) is
+`-r results/reduced/20261229-005225`; the analysis at equal achieved
+error (#39) is `results/power/calibrated`, from
 `-r results/reduced/20261229-005225 -c results/reduced/20261229-050235`.
 
 ## The procedures
