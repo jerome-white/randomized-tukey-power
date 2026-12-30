@@ -20,7 +20,10 @@ the replication runner makes one: start and end, commit, Julia version
 and threads, the runs, and the plan's values. With `-c`, it
 first runs `thresholds.jl` on CALIBRATION at the plan's level (0.05) and
 floor (0.04), writes `thresholds.csv` to OUTPUT, and measures and judges
-at those thresholds instead of alpha.
+at those thresholds instead of alpha; after measuring, it runs
+`bootstrap.jl` with the plan's 200 resamples and seed 5, writes
+`bootstrap.csv`, and judges with the thresholds' uncertainty added to
+the errors.
 
 The analysis of run A at alpha is `results/power/alpha`, from
 `-r results/reduced/20261229-005225`; the analysis at equal achieved
@@ -37,8 +40,10 @@ and ANOVA with Tukey. It turns each simulation's raw p-values into
 adjusted p-values, with MultipleTesting.jl, so that a procedure at
 threshold `t` rejects the pairs whose adjusted p-value is at most `t`:
 at `t` = alpha the authors' decision, at another `t` the same procedure
-at level `t`. [records.jl](records.jl), also included, reads a run's
-record files with their `tukey/` counterparts.
+at level `t`. It also lists the four competitors. [records.jl](records.jl),
+also included, reads a run's record files with their `tukey/`
+counterparts, and [calibration.jl](calibration.jl) a run's smallest
+adjusted p-values at step 0 and the plan's rule for a threshold.
 
 ## Thresholds
 
@@ -106,13 +111,41 @@ p-values here are the library's; it exits with 1 if any differs. The
 check is made at alpha only, where the authors' decisions were made.
 The CSVs are averages over runs and name no TREC run.
 
+## The thresholds' uncertainty
+
+```bash
+julia --project=. --threads=auto scripts/power/bootstrap.jl \
+    --run RUN --calibration CALIBRATION --level 0.05 \
+    --resamples 200 --seed 5 --output bootstrap.csv
+```
+
+The plan adds the calibrated thresholds' own uncertainty to the errors
+of the comparisons at those thresholds, by a bootstrap of CALIBRATION
+(README section 8, "The calibration"). The script reads both runs once.
+For each record file of RUN at a step above 0, and for the randomized
+Tukey HSD and its four competitors, it keeps the adjusted p-values over
+all simulations and pairs, and each simulation's smallest, both sorted:
+at a threshold, any-pair power is the share of smallest values at most
+the threshold, and per-pair power the share of all values, since every
+simulation of a file has the same pairs; each is a binary search.
+
+It then draws `--resamples` resamples of CALIBRATION's simulations
+within each cell size, with replacement, seeded by `--seed` and drawn
+cell size by cell size in sorted order; recomputes each procedure's
+threshold in each, as `thresholds.jl` does (one not calibratable in a
+resample rejects nothing there); and writes, for every comparison of
+any-pair and per-pair power, the difference at the thresholds from all
+of CALIBRATION, which must be the one in `comparisons.csv`, and the
+variance of the difference over the resamples. Standard error gives
+how often a procedure was not calibratable in a resample.
+
 ## Verdicts
 
 ```bash
 julia --project=. scripts/power/judge.jl \
     --measures OUTPUT/measures.csv --comparisons OUTPUT/comparisons.csv \
     --margin 3 --power 0.1 --ceiling 0.95 --max-step 0.15 \
-    [--thresholds thresholds.csv]
+    [--thresholds thresholds.csv] [--bootstrap bootstrap.csv]
 ```
 
 Applies the plan's rules to any-pair and per-pair power over all pairs,
@@ -143,4 +176,12 @@ gives the plan's check of the calibration: each procedure's FWER at its
 threshold in the judged run against the FWER it achieved in the
 calibration run, within the margin times both runs' errors, with each
 failure. A failure is reported and does not stop the analysis.
+
+With `--bootstrap`, each comparison's error is, before it is
+classified, the root sum of squares of its paired error and the
+bootstrap's standard deviation. The judge stops if a judged comparison
+has no bootstrap, or if the bootstrap's difference differs from the
+comparison's by more than 1e-12, since then the two were made at
+different thresholds. The average difference's error is then computed
+from these total errors, which understates it (README section 8).
 Question 1's second part is reported too but belongs to alpha.
