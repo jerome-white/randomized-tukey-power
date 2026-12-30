@@ -1,7 +1,3 @@
-date: 2026-12-30T10:59:24Z
-commit: 9ee4521931be72604b2e501ad51b280100fd9605
-run: results/reduced/20261229-005225
-calibration: results/reduced/20261229-050235
 [ Info: 9 files; 1783296 values at step 0
 [ Info: calibrated: 101
 [ Info: below floor: 4
