@@ -249,13 +249,13 @@ function check_calibration(
     )
     checked = transform(
         checked,
-        [:mean_here, :fwer_there] => ((m, f) -> m .- f) => :difference,
+        [:mean_here, :fwer_there] => ((x, y) -> x .- y) => :difference,
         [:mc_error_here, :mc_error_there] =>
-        ByRow((e1, e2) -> margin * sqrt(e1^2 + e2^2)) => :bound,
+        ByRow((x, y) -> margin * sqrt(x^2 + y^2)) => :bound,
     )
     checked = transform(
         checked,
-        [:difference, :bound] => ByRow((d, b) -> abs(d) <= b) => :passes,
+        [:difference, :bound] => ByRow((x, y) -> abs(x) <= y) => :passes,
     )
 
     return checked
