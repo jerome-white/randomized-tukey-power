@@ -40,6 +40,10 @@ function parse_cli(args)
         help = "Largest effect step judged"
         required = true
         arg_type = Float64
+
+        "--thresholds"
+        help = "thresholds.csv, if the measures are at its thresholds"
+        arg_type = String
     end
 
     return parse_args(args, s)
@@ -173,6 +177,56 @@ function near_zero(
     end
 end
 
+"""The calibration's rules on the verdicts (README section 8, "The
+calibration"): where the randomized Tukey HSD or the competitor is not
+calibratable in a cell size, the verdict is "not calibratable"; where
+either achieves an FWER below the floor, it is "below floor", its counts
+reported but deciding nothing."""
+function calibrate!(verdicts::DataFrame, thresholds::DataFrame)
+    status = Dict(
+        (row.test, row.systems, row.topics) => row.status for
+        row in eachrow(thresholds)
+    )
+    for row in eachrow(verdicts)
+        both = [
+            status[(x, row.systems, row.topics)] for
+            x in ("Tukey", row.competitor)
+        ]
+        if "not calibratable" in both
+            row.verdict = "not calibratable"
+        elseif "below floor" in both
+            row.verdict = "below floor"
+        end
+    end
+
+    return verdicts
+end
+
+"""The calibration's check: each procedure's FWER at its threshold in
+this run, against the FWER it achieved in the run it was calibrated on,
+within `margin` errors of their difference, using both runs' errors."""
+function check_calibration(
+    measures::DataFrame,
+    thresholds::DataFrame,
+    margin::Real,
+)
+    here = filter(x -> x.measure == "fwer", measures)
+    checked = innerjoin(
+        select(here, :systems, :topics, :test, :mean, :mc_error),
+        dropmissing(thresholds, :threshold),
+        on = [:systems, :topics, :test],
+        renamecols = "_here" => "_there",
+    )
+    checked.difference = checked.mean_here .- checked.fwer_there
+    checked.bound = [
+        margin * sqrt(x.mc_error_here^2 + x.mc_error_there^2) for
+        x in eachrow(checked)
+    ]
+    checked.passes = abs.(checked.difference) .<= checked.bound
+
+    return checked
+end
+
 function main(parsed::AbstractDict)
     measures = DataFrame(CSV.File(parsed["measures"]))
     comparisons = DataFrame(CSV.File(parsed["comparisons"]))
@@ -187,6 +241,12 @@ function main(parsed::AbstractDict)
         parsed["ceiling"],
         max_step,
     )
+    checked = nothing
+    if !isnothing(parsed["thresholds"])
+        thresholds = DataFrame(CSV.File(parsed["thresholds"]))
+        calibrate!(verdicts, thresholds)
+        checked = check_calibration(measures, thresholds, margin)
+    end
     CSV.write(stdout, verdicts)
 
     zero = near_zero(measures, margin, power, max_step)
@@ -202,6 +262,21 @@ function main(parsed::AbstractDict)
                 row.largest,
                 row.holds,
             )
+        end
+        if !isnothing(checked)
+            n = count(checked.passes)
+            @info "calibration check: $n of $(nrow(checked)) pass"
+            for row in eachrow(filter(x -> !x.passes, checked))
+                @info(
+                    "calibration check fails",
+                    row.systems,
+                    row.topics,
+                    row.test,
+                    row.mean_here,
+                    row.fwer_there,
+                    row.bound,
+                )
+            end
         end
     end
 
