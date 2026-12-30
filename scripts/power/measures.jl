@@ -3,14 +3,13 @@
 # (issues #39 and #40). See README.md.
 
 using ArgParse
-using CodecZlib
 using CSV
 using DataFrames
-using JSON
 using Logging
 using Statistics
 
 include("procedures.jl")
+include("records.jl")
 
 function parse_cli(args)
     s = ArgParseSettings(
@@ -64,36 +63,6 @@ function distance(pair::AbstractString)
     return round(Int, abs(b - a))
 end
 
-"""The lines of a gzipped JSON Lines file, parsed."""
-function read_lines(path::AbstractString)
-    stream = GzipDecompressorStream(open(path))
-    lines = [JSON.parse(line) for line in eachline(stream)]
-    close(stream)
-
-    return lines
-end
-
-"""Call `f` with each record of a file and its line in tukey/, checking
-that the two name the same simulation."""
-function each_simulation(f, run::AbstractString, file::AbstractString)
-    library = read_lines(joinpath(run, "tukey", file))
-    stream = GzipDecompressorStream(open(joinpath(run, "records", file)))
-    for (i, line) in enumerate(eachline(stream))
-        record = JSON.parse(line)
-        same = all(
-            x -> record[x] == library[i][x],
-            ("metric", "step", "run", "simulation"),
-        )
-        if !same
-            throw(ErrorException("$file: records and tukey/ do not match"))
-        end
-        f(record, library[i])
-    end
-    close(stream)
-
-    return nothing
-end
-
 """One procedure's measures in one simulation, as (measure, distance,
 value), distance 0 for a measure over all pairs: the FWER at step 0;
 complete, any-pair and per-pair power, and per-pair power by distance,
@@ -139,12 +108,7 @@ function evaluate!(
     distances = distance.(pairs)
     unreproduced = 0
     for p in procedures()
-        source = if p.base == "tukey"
-            library["pvalues"]
-        else
-            record["pvalues"][p.base]
-        end
-        raw = Float64[source[y] for y in pairs]
+        raw = raw_pvalues(p, record, library, pairs)
         rejected = adjusted(p, raw) .<= alpha
         for (measure, d, value) in measured(rejected, distances, step)
             push!(
@@ -271,19 +235,6 @@ function main(run::AbstractString, alpha::Float64, output::AbstractString)
     end
 
     return nothing
-end
-
-"""Every record file of a run, by its path below records/."""
-function record_files(run::AbstractString)
-    folder = joinpath(run, "records")
-    files = String[]
-    for (root, _, names) in walkdir(folder)
-        for name in filter(x -> endswith(x, ".jsonl.gz"), names)
-            push!(files, relpath(joinpath(root, name), folder))
-        end
-    end
-
-    return files
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
