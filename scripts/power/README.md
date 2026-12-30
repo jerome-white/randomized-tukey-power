@@ -14,8 +14,10 @@ scripts/power/run.sh -r RUN [-c CALIBRATION] -o OUTPUT
 
 Runs `measures.jl` at alpha 0.05, then `judge.jl` with the plan's margin
 (3), power floor (0.1), ceiling (0.95) and last step (0.15), set at the
-top of the script, writing the three CSVs and a log (the date, the
-commit, the runs, and what the scripts report) to OUTPUT. With `-c`, it
+top of the script, writing to OUTPUT the three CSVs, `log` (what the
+scripts report on standard error) and `run.json`, a record of the run as
+the replication runner makes one: start and end, commit, Julia version
+and threads, the runs, and the plan's values. With `-c`, it
 first runs `thresholds.jl` on CALIBRATION at the plan's level (0.05) and
 floor (0.04), writes `thresholds.csv` to OUTPUT, and measures and judges
 at those thresholds instead of alpha.

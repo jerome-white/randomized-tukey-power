@@ -12,6 +12,10 @@ ROOT=`git rev-parse --show-toplevel`
 export JULIA_PROJECT=$ROOT
 export JULIA_NUM_THREADS=auto
 
+now() {
+    date --utc +%Y-%m-%dT%H:%M:%SZ
+}
+
 # The plan's values (README section 8, "Power at equal achieved error and
 # per pair").
 _alpha=0.05
@@ -31,8 +35,8 @@ while getopts 'r:c:o:h' option; do
 Usage: $0 -r RUN [-c CALIBRATION] -o OUTPUT
  -r Folder of a run with records/ and tukey/
  -c Run at step 0 to calibrate the thresholds on; without it, alpha
- -o Folder to write measures.csv, comparisons.csv, verdicts.csv and log
-    to, and thresholds.csv if calibrated
+ -o Folder to write measures.csv, comparisons.csv, verdicts.csv, run.json
+    and log to, and thresholds.csv if calibrated
 EOF
             exit 0
             ;;
@@ -48,12 +52,39 @@ if [ -z ${_run:-} ] || [ -z ${_output:-} ]; then
 fi
 
 mkdir --parents $_output
-cat <<EOF >> $_output/log
-date: `date --utc +%Y-%m-%dT%H:%M:%SZ`
-commit: `git describe --always --dirty --abbrev=40`
-run: $_run
-calibration: ${_calibration:-none}
-EOF
+
+record=$_output/run.json
+jq --null-input \
+   --arg start `now` \
+   --arg commit `git describe --always --dirty --abbrev=40` \
+   --arg julia "`julia --version`" \
+   --arg threads `julia --eval 'print(Threads.nthreads())'` \
+   --arg run $_run \
+   --arg calibration "${_calibration:-}" \
+   --arg alpha $_alpha \
+   --arg floor $_floor \
+   --arg margin $_margin \
+   --arg power $_power \
+   --arg ceiling $_ceiling \
+   --arg max_step $_max_step \
+   '{
+      start: $start,
+      commit: $commit,
+      julia: $julia,
+      threads: ($threads | tonumber),
+      run: $run,
+      calibration: (if $calibration == "" then null else $calibration end),
+      plan: {
+        alpha: ($alpha | tonumber),
+        floor: (if $calibration == "" then null
+                else ($floor | tonumber) end),
+        margin: ($margin | tonumber),
+        power: ($power | tonumber),
+        ceiling: ($ceiling | tonumber),
+        max_step: ($max_step | tonumber)
+      }
+    }' \
+   > $record
 
 # The threshold options of measures.jl and judge.jl: alpha, or the
 # thresholds calibrated on the other run.
@@ -86,3 +117,7 @@ julia $ROOT/scripts/power/judge.jl \
     $_judge_at \
     > $_output/verdicts.csv \
     2>> $_output/log
+
+tmp=`mktemp`
+jq --arg end `now` '.end = $end' $record > $tmp
+mv $tmp $record
