@@ -1075,6 +1075,64 @@ Bonferroni or Holm, crossing them by effect size. Part of its advantage
 over those t-tests may be calibration: their FWER at alpha is well below
 0.05 (Figure 1), and #39 compares the tests at equal achieved error.
 
+#### Findings for #39: power at equal achieved error (preliminary)
+
+Preliminary: the errors below leave out the thresholds' own
+uncertainty, which the plan adds by a bootstrap of run B (#71); a
+verdict near the margin may change once it is added. From run A
+(`20261229-005225`) at thresholds calibrated on run B
+(`20261229-050235`), with `scripts/power/run.sh -c`
+(`results/power/calibrated`: `thresholds.csv`, `measures.csv`,
+`comparisons.csv`, `verdicts.csv`, `log`).
+
+- **The calibration.** Of the 108 procedures and cell sizes, 101 are
+  calibrated, 4 are below the floor (Wilcoxon unadjusted, with
+  Bonferroni and with Holm at 5 systems and 10 topics; the t-test with
+  BY at 10 systems and 10 topics) and 3 are not calibratable (the same
+  three Wilcoxon procedures at 10 systems and 10 topics) [verified:
+  `thresholds.csv`]. Each calibrated procedure's FWER in run A at its
+  threshold equals run B's within three errors: 105 of 105 [verified:
+  `log`]. Wilcoxon with Holm at 3 systems and 10 topics achieves 0.0400
+  exactly, at the floor, and is counted.
+- **The randomized Tukey HSD hardly moves; the t-tests do.** Its
+  thresholds are 0.047 to 0.053, while those of the t-test with
+  Bonferroni or Holm are 0.078 to 0.335, and those of Wilcoxon with BH
+  or Holm 0.043 to 0.162 [verified: `thresholds.csv`]. At 0.05 the
+  randomized Tukey HSD already uses its error; the t-tests, as Figure 1
+  shows, did not.
+- **By per-pair power, the paper's ordering holds against every
+  competitor.** Against the t-tests it holds in 17 of 18 cell sizes and
+  is mixed in one (Bonferroni, 3 systems and 10 topics), 0.055 to 0.294
+  lower on average; at alpha, 16 of these were overturned [verified:
+  `verdicts.csv` of both analyses]. Against Wilcoxon with BH or Holm it
+  holds in every cell size that is judged (16; one is below the floor,
+  one not calibratable). The crossing with the t-tests at alpha (#40's
+  findings) is gone.
+- **By any-pair power, the randomized Tukey HSD and the t-tests are
+  close.** Against the t-test with Bonferroni or Holm (the same
+  any-pair power, as at alpha), the ordering holds in 4 of 18, is mixed
+  in 8 and overturned in 6, with averages from 0.063 below to 0.027
+  above [verified: `verdicts.csv`]. The overturned ones (3 systems and
+  30 topics, 5 and 10, 10 and 10) come from large effects: at 3 systems
+  and 30 topics against Holm, for instance, the randomized Tukey HSD is
+  lower at most steps up to 0.075, by up to 0.037, and higher at most
+  steps from 0.080 on, by up to 0.023, where the t-test levels off near
+  0.95 [verified: `comparisons.csv`]. Only at 10 systems and 10 topics
+  is it above at most steps. These verdicts are the ones nearest the margin, and the
+  likeliest to change with #71's errors [reasoned].
+- **Against Wilcoxon with BH or Holm, by any-pair power, the ordering
+  holds or is mixed** in every cell size that is judged, including 10
+  systems and 10 topics against BH, overturned at alpha [verified:
+  `verdicts.csv`].
+
+So at equal achieved error the paper's ordering is supported: the
+randomized Tukey HSD's advantage over the t-tests with Bonferroni or
+Holm at alpha (#40's findings) came from their being conservative at
+0.05. By per-pair power it is the weakest of the five; by any-pair power
+it is about even with the t-tests and below the Wilcoxon tests. What
+stands from #40 is that its "virtually no power" is a statement about
+complete power.
+
 ## 9. Open questions
 
 - Does the randomized Tukey HSD keep strong control (mixed nulls)?
