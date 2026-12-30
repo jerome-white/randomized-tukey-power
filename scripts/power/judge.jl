@@ -108,15 +108,15 @@ adjacent steps are level or above; mixed otherwise; not judged if no
 step was counted."""
 function verdict(classes::AbstractVector{String})
     counted = filter(x -> x in ("below", "level", "above"), classes)
-    if isempty(counted)
-        return "not judged"
+    return if isempty(counted)
+        "not judged"
     elseif adjacent(x -> x == "above", classes)
-        return "overturned"
+        "overturned"
     elseif !adjacent(x -> x in ("level", "above"), classes)
-        return "holds"
+        "holds"
+    else
+        "mixed"
     end
-
-    return "mixed"
 end
 
 """The comparisons as they are, without a bootstrap."""

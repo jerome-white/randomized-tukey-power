@@ -121,11 +121,9 @@ per-pair power, the mean share of pairs rejected, which is the share of
 all its adjusted p-values at most `t`, since every simulation of a file
 has the same pairs."""
 function power(r::Rejections, measure::AbstractString, t::Real)
-    if measure == "any"
-        return share(r.smallest, t)
-    end
+    rejected = measure == "any" ? r.smallest : r.pooled
 
-    return share(r.pooled, t)
+    return share(rejected, t)
 end
 
 """Each compared procedure's threshold in one cell size, from the
