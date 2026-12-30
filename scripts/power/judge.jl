@@ -5,6 +5,7 @@
 using ArgParse
 using CSV
 using DataFrames
+using LinearAlgebra
 using Logging
 using Statistics
 
@@ -40,6 +41,10 @@ function parse_cli(args)
         help = "Largest effect step judged"
         required = true
         arg_type = Float64
+
+        "--thresholds"
+        help = "thresholds.csv, if the measures are at its thresholds"
+        arg_type = String
     end
 
     return parse_args(args, s)
@@ -47,7 +52,7 @@ end
 
 """below, above or level by the margin; left out below the power floor
 or above the ceiling."""
-function classify(row::DataFrameRow, margin::Real, power::Real, ceiling::Real)
+function classify(row::NamedTuple, margin::Real, power::Real, ceiling::Real)
     if max(row.tukey, row.other) <= power
         return "not counted"
     elseif min(row.tukey, row.other) > ceiling
@@ -87,7 +92,7 @@ function average(steps::AbstractDataFrame)
         average = average_error = missing
     else
         average = mean(counted.difference)
-        average_error = sqrt(sum(counted.mc_error .^ 2)) / k
+        average_error = norm(counted.mc_error) / k
     end
 
     return (average=average, average_error=average_error)
@@ -123,9 +128,11 @@ function judge_comparisons(
              ismissing(x.distance),
         comparisons,
     )
-    judged.class = [
-        classify(x, margin, power, ceiling) for x in eachrow(judged)
-    ]
+    judged = transform(
+        judged,
+        AsTable([:tukey, :other, :difference, :mc_error]) =>
+            ByRow(x -> classify(x, margin, power, ceiling)) => :class,
+    )
     # Needed: a verdict looks at adjacent steps, so each comparison's
     # steps must be in order.
     sort!(judged, :step)
@@ -173,6 +180,88 @@ function near_zero(
     end
 end
 
+"""A verdict under the calibration's rules (README section 8, "The
+calibration"), given the statuses of the randomized Tukey HSD and the
+competitor: "not calibratable" if either is, "below floor" if either
+achieves an FWER below the floor, its counts reported but deciding
+nothing, and the verdict otherwise."""
+function calibrated(
+    verdict::AbstractString,
+    tukey::AbstractString,
+    other::AbstractString,
+)
+    statuses = (tukey, other)
+    if "not calibratable" in statuses
+        return "not calibratable"
+    elseif "below floor" in statuses
+        return "below floor"
+    end
+
+    return verdict
+end
+
+"""The verdicts under the calibration's rules, from each procedure's
+status in thresholds.csv."""
+function calibrate(verdicts::DataFrame, thresholds::DataFrame)
+    cell = [:systems, :topics]
+    tukey = select(
+        filter(x -> x.test == "Tukey", thresholds),
+        cell...,
+        :status => :tukey_status,
+    )
+    other = select(
+        thresholds,
+        cell...,
+        :test => :competitor,
+        :status => :other_status,
+    )
+
+    joined = leftjoin(verdicts, tukey, on = cell, order = :left)
+    joined = leftjoin(
+        joined,
+        other,
+        on = [cell; :competitor],
+        order = :left,
+    )
+    joined = transform(
+        joined,
+        [:verdict, :tukey_status, :other_status] =>
+            ByRow(calibrated) => :verdict,
+    )
+
+    return select(joined, Not([:tukey_status, :other_status]))
+end
+
+"""The calibration's check: each procedure's FWER at its threshold in
+this run, against the FWER it achieved in the run it was calibrated on,
+within `margin` errors of their difference, using both runs' errors."""
+function check_calibration(
+    measures::DataFrame,
+    thresholds::DataFrame,
+    margin::Real,
+)
+    here = filter(x -> x.measure == "fwer", measures)
+
+    checked = innerjoin(
+        select(here, :systems, :topics, :test, :mean, :mc_error),
+        dropmissing(thresholds, :threshold),
+        on = [:systems, :topics, :test],
+        renamecols = "_here" => "_there",
+    )
+    checked = transform(
+        checked,
+        [:mean_here, :fwer_there] => ((x, y) -> x .- y) => :difference,
+        [:mc_error_here, :mc_error_there] =>
+        ByRow((x, y) -> margin * norm((x, y))) => :bound,
+    )
+    checked = transform(
+        checked,
+        [:difference, :bound] => ByRow((x, y) -> abs(x) <= y) => :passes,
+    )
+
+    return checked
+end
+
 function main(parsed::AbstractDict)
     measures = DataFrame(CSV.File(parsed["measures"]))
     comparisons = DataFrame(CSV.File(parsed["comparisons"]))
@@ -187,6 +276,12 @@ function main(parsed::AbstractDict)
         parsed["ceiling"],
         max_step,
     )
+    checked = nothing
+    if !isnothing(parsed["thresholds"])
+        thresholds = DataFrame(CSV.File(parsed["thresholds"]))
+        verdicts = calibrate(verdicts, thresholds)
+        checked = check_calibration(measures, thresholds, margin)
+    end
     CSV.write(stdout, verdicts)
 
     zero = near_zero(measures, margin, power, max_step)
@@ -202,6 +297,21 @@ function main(parsed::AbstractDict)
                 row.largest,
                 row.holds,
             )
+        end
+        if !isnothing(checked)
+            n = count(checked.passes)
+            @info "calibration check: $n of $(nrow(checked)) pass"
+            for row in eachrow(filter(x -> !x.passes, checked))
+                @info(
+                    "calibration check fails",
+                    row.systems,
+                    row.topics,
+                    row.test,
+                    row.mean_here,
+                    row.fwer_there,
+                    row.bound,
+                )
+            end
         end
     end
 

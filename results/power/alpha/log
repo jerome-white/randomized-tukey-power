@@ -1,0 +1,34 @@
+[ Info: 279 files; 0 of the authors' decisions not reproduced at alpha 0.05
+[ Info: verdict overturned: 39
+[ Info: verdict holds: 28
+[ Info: verdict mixed: 5
+┌ Info: per-pair power near zero
+│   row.systems = 5
+│   row.topics = 10
+│   row.largest = 0.29607558139534673
+└   row.holds = false
+┌ Info: per-pair power near zero
+│   row.systems = 5
+│   row.topics = 30
+│   row.largest = 0.5517926356589196
+└   row.holds = false
+┌ Info: per-pair power near zero
+│   row.systems = 5
+│   row.topics = 50
+│   row.largest = 0.6452034883721015
+└   row.holds = false
+┌ Info: per-pair power near zero
+│   row.systems = 10
+│   row.topics = 10
+│   row.largest = 0.2819229112833793
+└   row.holds = false
+┌ Info: per-pair power near zero
+│   row.systems = 10
+│   row.topics = 30
+│   row.largest = 0.51438415159345
+└   row.holds = false
+┌ Info: per-pair power near zero
+│   row.systems = 10
+│   row.topics = 50
+│   row.largest = 0.6139857881136904
+└   row.holds = false
