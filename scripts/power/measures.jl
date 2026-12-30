@@ -41,10 +41,6 @@ function parse_cli(args)
     return parse_args(args, s)
 end
 
-"""The competitors the randomized Tukey HSD is judged against (README
-section 8, "Power at equal achieved error and per pair")."""
-competitors() = ("HolmTTest", "HolmWilcoxon", "BHWilcoxon", "BonferroniTTest")
-
 """A cell size and effect step: what one record file holds."""
 struct Cell
     systems::Int
