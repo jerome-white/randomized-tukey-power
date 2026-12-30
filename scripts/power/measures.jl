@@ -95,10 +95,12 @@ thresholds.jl. A procedure that is not calibratable there rejects
 nothing."""
 function limits(thresholds::DataFrame, systems::Integer, topics::Integer)
     rows = filter(x -> x.systems == systems && x.topics == topics, thresholds)
+    limit = Dict{String,Float64}()
+    for row in eachrow(rows)
+        limit[row.test] = coalesce(row.threshold, -Inf)
+    end
 
-    return Dict(
-        row.test => coalesce(row.threshold, -Inf) for row in eachrow(rows)
-    )
+    return limit
 end
 
 """Whether a procedure's rejections give the authors' decision
