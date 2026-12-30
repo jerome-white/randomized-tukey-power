@@ -961,7 +961,12 @@ difference is that of the per-simulation difference, which allows for
 their correlation. At calibrated thresholds the error also includes the
 thresholds' own uncertainty, by a bootstrap of run B: run B's
 simulations are resampled, the thresholds recomputed, and the spread of
-the resulting power differences added.
+the resulting power differences added. Fixed 2026-12-30, before any
+threshold was computed (#71): 200 resamples of run B's simulations
+within each cell size, with seed 5; for each comparison, the variance of
+the difference over the resamples is added to the square of the paired
+error, the total error being the square root of their sum, since the
+two come from independent simulations (run A's and run B's).
 
 The decision rules. Each question compares the randomized Tukey HSD
 with each of the four competitors, in each cell where either power
