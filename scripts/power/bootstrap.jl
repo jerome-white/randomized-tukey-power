@@ -102,10 +102,10 @@ function rejections_file(run::AbstractString, file::AbstractString)
     end
 
     # Sorted, so that a share at or below a threshold is a search.
-    sets = Dict(
-        x => Rejections(sort(pooled[x]), sort(smallest[x])) for
-        x in compared()
-    )
+    sets = Dict{String,Rejections}()
+    for x in compared()
+        sets[x] = Rejections(sort(pooled[x]), sort(smallest[x]))
+    end
 
     return FileRejections(cell.systems, cell.topics, cell.step, sets)
 end
@@ -130,10 +130,12 @@ end
 simulations `rows` of the calibration run: -Inf where it is not
 calibratable, so that it rejects nothing."""
 function thresholds(wide::DataFrame, rows::AbstractVector, level::Real)
-    return Dict(
-        x => coalesce(calibrated(wide[rows, x], level), -Inf) for
-        x in compared()
-    )
+    limits = Dict{String,Float64}()
+    for x in compared()
+        limits[x] = coalesce(calibrated(wide[rows, x], level), -Inf)
+    end
+
+    return limits
 end
 
 """Every cell size's thresholds from one resample of the calibration
@@ -180,11 +182,11 @@ function main(parsed::AbstractDict)
         parts[i] = smallest_file(calibration, files[i])
     end
     smallest = filter(x -> x.test in compared(), reduce(vcat, parts))
-    wide = Dict(
-        (key.systems, key.topics) =>
-            disallowmissing(unstack(cell, :simulation, :test, :smallest)) for
-        (key, cell) in pairs(groupby(smallest, [:systems, :topics]))
-    )
+    wide = Dict{Tuple{Int,Int},DataFrame}()
+    for (key, cell) in pairs(groupby(smallest, [:systems, :topics]))
+        table = unstack(cell, :simulation, :test, :smallest)
+        wide[(key.systems, key.topics)] = disallowmissing(table)
+    end
     # Sorted, so that the resamples draw from the cell sizes in the same
     # order on every machine.
     cells = sort(collect(keys(wide)))
@@ -199,23 +201,23 @@ function main(parsed::AbstractDict)
 
     # The thresholds from all of the calibration run, then from each
     # resample of it.
-    full = Dict(
-        x => thresholds(wide[x], 1:nrow(wide[x]), level) for x in cells
-    )
+    full = Dict{Tuple{Int,Int},Dict{String,Float64}}()
+    for x in cells
+        full[x] = thresholds(wide[x], 1:nrow(wide[x]), level)
+    end
     rng = Xoshiro(parsed["seed"])
-    resampled = [
-        resample(wide, cells, rng, level) for _ in 1:parsed["resamples"]
-    ]
+    resampled = map(1:parsed["resamples"]) do _
+        resample(wide, cells, rng, level)
+    end
 
     rows = NamedTuple[]
     for file in measured
         cell = (file.systems, file.topics)
         for measure in ("any", "per_pair")
             for competitor in competitors()
-                differences = [
-                    difference(file, measure, competitor, x[cell]) for
-                    x in resampled
-                ]
+                differences = map(resampled) do x
+                    difference(file, measure, competitor, x[cell])
+                end
                 push!(
                     rows,
                     (
