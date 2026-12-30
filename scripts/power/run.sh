@@ -1,8 +1,8 @@
 #!/bin/bash
 #
 # The power analysis of a run, at alpha or at thresholds calibrated on
-# another run: thresholds.jl if calibrated, measures.jl, then judge.jl.
-# See README.md.
+# another run: thresholds.jl if calibrated, measures.jl, bootstrap.jl if
+# calibrated, then judge.jl. See README.md.
 #
 
 set -eu
@@ -24,6 +24,8 @@ _margin=3
 _power=0.1
 _ceiling=0.95
 _max_step=0.15
+_resamples=200
+_seed=5
 
 while getopts 'r:c:o:h' option; do
     case $option in
@@ -36,7 +38,7 @@ Usage: $0 -r RUN [-c CALIBRATION] -o OUTPUT
  -r Folder of a run with records/ and tukey/
  -c Run at step 0 to calibrate the thresholds on; without it, alpha
  -o Folder to write measures.csv, comparisons.csv, verdicts.csv, run.json
-    and log to, and thresholds.csv if calibrated
+    and log to, and thresholds.csv and bootstrap.csv if calibrated
 EOF
             exit 0
             ;;
@@ -79,6 +81,8 @@ jq --null-input \
    --arg power $_power \
    --arg ceiling $_ceiling \
    --arg max_step $_max_step \
+   --arg resamples $_resamples \
+   --arg seed $_seed \
    '{
       start: $start,
       commit: $commit,
@@ -93,7 +97,11 @@ jq --null-input \
         margin: ($margin | tonumber),
         power: ($power | tonumber),
         ceiling: ($ceiling | tonumber),
-        max_step: ($max_step | tonumber)
+        max_step: ($max_step | tonumber),
+        resamples: (if $calibration == "" then null
+                    else ($resamples | tonumber) end),
+        seed: (if $calibration == "" then null
+               else ($seed | tonumber) end)
       }
     }' \
    > $record
@@ -111,7 +119,7 @@ else
         --output $_output/thresholds.csv \
         2>> $_output/log
     _measure_at="--thresholds $_output/thresholds.csv"
-    _judge_at=$_measure_at
+    _judge_at="$_measure_at --bootstrap $_output/bootstrap.csv"
 fi
 
 julia $ROOT/scripts/power/measures.jl \
@@ -119,6 +127,16 @@ julia $ROOT/scripts/power/measures.jl \
     $_measure_at \
     --output $_output \
     2>> $_output/log
+if [ -n "${_calibration:-}" ]; then
+    julia $ROOT/scripts/power/bootstrap.jl \
+        --run $_run \
+        --calibration $_calibration \
+        --level $_alpha \
+        --resamples $_resamples \
+        --seed $_seed \
+        --output $_output/bootstrap.csv \
+        2>> $_output/log
+fi
 julia $ROOT/scripts/power/judge.jl \
     --measures $_output/measures.csv \
     --comparisons $_output/comparisons.csv \
