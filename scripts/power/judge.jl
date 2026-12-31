@@ -58,16 +58,51 @@ function parse_cli(args)
     return parse_args(args, s)
 end
 
+"""The plan's rules (README section 8): the Monte Carlo errors a
+difference must exceed, the power floor and ceiling, and the largest
+step judged."""
+struct Rules
+    margin::Float64
+    power::Float64
+    ceiling::Float64
+    max_step::Float64
+end
+
+"""The bootstrap of the calibrated thresholds, from bootstrap.jl: each
+step's variance, with the difference at the full-sample thresholds, and
+the covariances between steps. The two always come together."""
+struct Bootstrap
+    variances::DataFrame
+    covariances::DataFrame
+end
+
+"""A CSV file as a data frame; nothing for an option not given."""
+read_table(path::AbstractString) = DataFrame(CSV.File(path))
+read_table(path::Nothing) = nothing
+
+"""The bootstrap from its two files; nothing if neither is given, and an
+error if only one is."""
+function read_bootstrap(variances::AbstractString, covariances::AbstractString)
+    return Bootstrap(read_table(variances), read_table(covariances))
+end
+read_bootstrap(variances::Nothing, covariances::Nothing) = nothing
+function read_bootstrap(variances, covariances)
+    throw(ArgumentError("--bootstrap and --covariance go together"))
+end
+
+"""Whether a step is judged: above 0 and at most the largest step."""
+judged_step(step::Real, rules::Rules) = 0 < step <= rules.max_step + 1e-9
+
 """below, above or level by the margin; left out below the power floor
 or above the ceiling."""
-function classify(row::NamedTuple, margin::Real, power::Real, ceiling::Real)
-    if max(row.tukey, row.other) <= power
+function classify(row::NamedTuple, rules::Rules)
+    if max(row.tukey, row.other) <= rules.power
         return "not counted"
-    elseif min(row.tukey, row.other) > ceiling
+    elseif min(row.tukey, row.other) > rules.ceiling
         return "left out"
     end
 
-    bound = margin * row.mc_error
+    bound = rules.margin * row.mc_error
     if row.difference < -bound
         return "below"
     elseif row.difference > bound
@@ -98,7 +133,7 @@ Carlo error: the square root of the sum of the steps' squared errors
 over their number, the steps being separate simulations. A descriptive
 summary that decides nothing (README section 8); missing where no step
 counts."""
-function average(steps::AbstractDataFrame, covariance::Nothing)
+function average(steps::AbstractDataFrame, bootstrap::Nothing)
     counting = counted(steps)
     k = nrow(counting)
     if k == 0
@@ -117,7 +152,7 @@ errors plus the sum of the bootstrap's covariances over every pair of
 counted steps, each step's variance included, over their number. The
 bootstrap's part is shared by the steps, since they share each
 resample's thresholds (README section 8)."""
-function average(steps::AbstractDataFrame, covariance::DataFrame)
+function average(steps::AbstractDataFrame, bootstrap::Bootstrap)
     counting = counted(steps)
     k = nrow(counting)
     if k == 0
@@ -132,7 +167,7 @@ function average(steps::AbstractDataFrame, covariance::DataFrame)
                  x.measure == key.measure &&
                  x.step in shared &&
                  x.other_step in shared,
-            covariance,
+            bootstrap.covariances,
         )
         # Each pair of steps is listed once, so it counts twice.
         threshold =
@@ -173,10 +208,10 @@ squares of the paired error and the bootstrap's standard deviation
 (README section 8, "The calibration"). Every comparison must have its
 bootstrap, made at the same thresholds: the bootstrap's difference at
 the full-sample thresholds must be the comparison's own."""
-function with_bootstrap(judged::DataFrame, bootstrap::DataFrame)
+function with_bootstrap(judged::DataFrame, bootstrap::Bootstrap)
     joined = innerjoin(
         judged,
-        rename(bootstrap, :difference => :bootstrap_difference),
+        rename(bootstrap.variances, :difference => :bootstrap_difference),
         on = [:competitor, :systems, :topics, :step, :measure],
         order = :left,
     )
@@ -198,17 +233,15 @@ function with_bootstrap(judged::DataFrame, bootstrap::DataFrame)
     return select(joined, Not(:bootstrap_difference))
 end
 
+"""The verdict of each measure, competitor and cell size, with its
+counts and average difference."""
 function judge_comparisons(
     comparisons::DataFrame,
-    bootstrap::Union{DataFrame,Nothing},
-    covariance::Union{DataFrame,Nothing},
-    margin::Real,
-    power::Real,
-    ceiling::Real,
-    max_step::Real,
+    bootstrap::Union{Bootstrap,Nothing},
+    rules::Rules,
 )
     judged = filter(
-        x -> 0 < x.step <= max_step + 1e-9 &&
+        x -> judged_step(x.step, rules) &&
              x.measure in ("any", "per_pair") &&
              ismissing(x.distance),
         comparisons,
@@ -217,7 +250,7 @@ function judge_comparisons(
     judged = transform(
         judged,
         AsTable([:tukey, :other, :difference, :mc_error]) =>
-            ByRow(x -> classify(x, margin, power, ceiling)) => :class,
+            ByRow(x -> classify(x, rules)) => :class,
     )
     # Needed: a verdict looks at adjacent steps, so each comparison's
     # steps must be in order.
@@ -232,7 +265,7 @@ function judge_comparisons(
             left_out = count(==("left out"), x.class),
             not_counted = count(==("not counted"), x.class),
             verdict = verdict(x.class),
-            average(x, covariance)...,
+            average(x, bootstrap)...,
         )
     end
 
@@ -242,25 +275,22 @@ end
 """Question 1's second part: at 5 and 10 systems, whether the randomized
 Tukey HSD's per-pair power is above the power floor by more than the
 margin at two adjacent steps."""
-function near_zero(
-    measures::DataFrame,
-    margin::Real,
-    power::Real,
-    max_step::Real,
-)
+function near_zero(measures::DataFrame, rules::Rules)
     tukey = filter(
         x -> x.test == "Tukey" &&
              x.measure == "per_pair" &&
              ismissing(x.distance) &&
              x.systems in (5, 10) &&
-             0 < x.step <= max_step + 1e-9,
+             judged_step(x.step, rules),
         measures,
     )
     # Needed: adjacent steps are compared, so they must be in order.
     sort!(tukey, :step)
 
     return combine(groupby(tukey, [:systems, :topics])) do x
-        above = [y.mean - power > margin * y.mc_error for y in eachrow(x)]
+        above = map(eachrow(x)) do y
+            y.mean - rules.power > rules.margin * y.mc_error
+        end
         holds = !adjacent(identity, above)
         (largest = maximum(x.mean), steps_above = count(above), holds = holds)
     end
@@ -285,6 +315,9 @@ function calibrated(
 
     return verdict
 end
+
+"""The verdicts as they are, at alpha."""
+calibrate(verdicts::DataFrame, thresholds::Nothing) = verdicts
 
 """The verdicts under the calibration's rules, from each procedure's
 status in thresholds.csv."""
@@ -318,13 +351,22 @@ function calibrate(verdicts::DataFrame, thresholds::DataFrame)
     return select(joined, Not([:tukey_status, :other_status]))
 end
 
+"""No calibration to check, at alpha."""
+function check_calibration(
+    measures::DataFrame,
+    thresholds::Nothing,
+    rules::Rules,
+)
+    return nothing
+end
+
 """The calibration's check: each procedure's FWER at its threshold in
 this run, against the FWER it achieved in the run it was calibrated on,
 within `margin` errors of their difference, using both runs' errors."""
 function check_calibration(
     measures::DataFrame,
     thresholds::DataFrame,
-    margin::Real,
+    rules::Rules,
 )
     here = filter(x -> x.measure == "fwer", measures)
 
@@ -338,7 +380,7 @@ function check_calibration(
         checked,
         [:mean_here, :fwer_there] => ((x, y) -> x .- y) => :difference,
         [:mc_error_here, :mc_error_there] =>
-        ByRow((x, y) -> margin * norm((x, y))) => :bound,
+        ByRow((x, y) -> rules.margin * norm((x, y))) => :bound,
     )
     checked = transform(
         checked,
@@ -348,72 +390,72 @@ function check_calibration(
     return checked
 end
 
-function main(parsed::AbstractDict)
-    measures = DataFrame(CSV.File(parsed["measures"]))
-    comparisons = DataFrame(CSV.File(parsed["comparisons"]))
-    margin = parsed["margin"]
-    power = parsed["power"]
-    max_step = parsed["max-step"]
-    if isnothing(parsed["bootstrap"]) != isnothing(parsed["covariance"])
-        throw(ArgumentError("--bootstrap and --covariance go together"))
-    end
-    bootstrap = if isnothing(parsed["bootstrap"])
-        nothing
-    else
-        DataFrame(CSV.File(parsed["bootstrap"]))
-    end
-    covariance = if isnothing(parsed["covariance"])
-        nothing
-    else
-        DataFrame(CSV.File(parsed["covariance"]))
+"""The tally of the verdicts."""
+function report_verdicts(verdicts::DataFrame)
+    for row in eachrow(combine(groupby(verdicts, :verdict), nrow => :n))
+        @info "verdict $(row.verdict): $(row.n)"
     end
 
-    verdicts = judge_comparisons(
-        comparisons,
-        bootstrap,
-        covariance,
-        margin,
-        power,
-        parsed["ceiling"],
-        max_step,
-    )
-    checked = nothing
-    if !isnothing(parsed["thresholds"])
-        thresholds = DataFrame(CSV.File(parsed["thresholds"]))
-        verdicts = calibrate(verdicts, thresholds)
-        checked = check_calibration(measures, thresholds, margin)
+    return nothing
+end
+
+"""Question 1's second part, by cell size."""
+function report_near_zero(zero::DataFrame)
+    for row in eachrow(zero)
+        @info(
+            "per-pair power near zero",
+            row.systems,
+            row.topics,
+            row.largest,
+            row.holds,
+        )
     end
+
+    return nothing
+end
+
+"""Nothing to report without a calibration."""
+report_calibration(checked::Nothing) = nothing
+
+"""The calibration check's tally and each failure."""
+function report_calibration(checked::DataFrame)
+    n = count(checked.passes)
+    @info "calibration check: $n of $(nrow(checked)) pass"
+    for row in eachrow(filter(x -> !x.passes, checked))
+        @info(
+            "calibration check fails",
+            row.systems,
+            row.topics,
+            row.test,
+            row.mean_here,
+            row.fwer_there,
+            row.bound,
+        )
+    end
+
+    return nothing
+end
+
+function main(parsed::AbstractDict)
+    rules = Rules(
+        parsed["margin"],
+        parsed["power"],
+        parsed["ceiling"],
+        parsed["max-step"],
+    )
+    measures = read_table(parsed["measures"])
+    comparisons = read_table(parsed["comparisons"])
+    thresholds = read_table(parsed["thresholds"])
+    bootstrap = read_bootstrap(parsed["bootstrap"], parsed["covariance"])
+
+    verdicts = judge_comparisons(comparisons, bootstrap, rules)
+    verdicts = calibrate(verdicts, thresholds)
     CSV.write(stdout, verdicts)
 
-    zero = near_zero(measures, margin, power, max_step)
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
-        for row in eachrow(combine(groupby(verdicts, :verdict), nrow => :n))
-            @info "verdict $(row.verdict): $(row.n)"
-        end
-        for row in eachrow(zero)
-            @info(
-                "per-pair power near zero",
-                row.systems,
-                row.topics,
-                row.largest,
-                row.holds,
-            )
-        end
-        if !isnothing(checked)
-            n = count(checked.passes)
-            @info "calibration check: $n of $(nrow(checked)) pass"
-            for row in eachrow(filter(x -> !x.passes, checked))
-                @info(
-                    "calibration check fails",
-                    row.systems,
-                    row.topics,
-                    row.test,
-                    row.mean_here,
-                    row.fwer_there,
-                    row.bound,
-                )
-            end
-        end
+        report_verdicts(verdicts)
+        report_near_zero(near_zero(measures, rules))
+        report_calibration(check_calibration(measures, thresholds, rules))
     end
 
     return nothing
