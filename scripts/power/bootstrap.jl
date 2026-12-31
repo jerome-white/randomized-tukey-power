@@ -143,19 +143,70 @@ function thresholds(wide::DataFrame, rows::AbstractVector, level::Real)
     return limits
 end
 
+"""The calibration run, one table per cell size: a row per simulation,
+a column per compared procedure, none missing; and the cell sizes,
+sorted, so that the resamples draw from them in the same order on every
+machine."""
+struct Calibration
+    tables::Dict{Tuple{Int,Int},DataFrame}
+    cells::Vector{Tuple{Int,Int}}
+end
+
+"""Each compared procedure's threshold in each cell size."""
+const Limits = Dict{Tuple{Int,Int},Dict{String,Float64}}
+
+"""The calibration run's smallest adjusted p-values at step 0, by cell
+size."""
+function read_calibration(run::AbstractString)
+    files = record_files(run)
+    parts = Vector{DataFrame}(undef, length(files))
+    Threads.@threads for i in eachindex(files)
+        parts[i] = smallest_file(run, files[i])
+    end
+    smallest = filter(x -> x.test in compared(), reduce(vcat, parts))
+
+    tables = Dict{Tuple{Int,Int},DataFrame}()
+    for (key, cell) in pairs(groupby(smallest, [:systems, :topics]))
+        table = unstack(cell, :simulation, :test, :smallest)
+        tables[(key.systems, key.topics)] = disallowmissing(table)
+    end
+    # Sorted, so that the resamples draw from the cell sizes in the same
+    # order on every machine.
+    cells = sort(collect(keys(tables)))
+
+    return Calibration(tables, cells)
+end
+
+"""The measured run in memory: each record file above step 0."""
+function read_measured(run::AbstractString)
+    files = record_files(run)
+    loaded = Vector{Union{FileRejections,Nothing}}(undef, length(files))
+    Threads.@threads for i in eachindex(files)
+        loaded[i] = rejections_file(run, files[i])
+    end
+
+    return filter(!isnothing, loaded)
+end
+
+"""Every cell size's thresholds from all of the calibration run."""
+function full_thresholds(calibration::Calibration, level::Real)
+    limits = Limits()
+    for x in calibration.cells
+        table = calibration.tables[x]
+        limits[x] = thresholds(table, 1:nrow(table), level)
+    end
+
+    return limits
+end
+
 """Every cell size's thresholds from one resample of the calibration
-run's simulations, drawn cell size by cell size in the order of
-`cells`."""
-function resample(
-    wide::AbstractDict,
-    cells::AbstractVector,
-    rng::AbstractRNG,
-    level::Real,
-)
-    limits = Dict{Tuple{Int,Int},Dict{String,Float64}}()
-    for x in cells
-        n = nrow(wide[x])
-        limits[x] = thresholds(wide[x], rand(rng, 1:n, n), level)
+run's simulations, drawn cell size by cell size in sorted order."""
+function resample(calibration::Calibration, rng::AbstractRNG, level::Real)
+    limits = Limits()
+    for x in calibration.cells
+        table = calibration.tables[x]
+        n = nrow(table)
+        limits[x] = thresholds(table, rand(rng, 1:n, n), level)
     end
 
     return limits
@@ -175,87 +226,21 @@ function difference(
     return tukey - other
 end
 
-"""The covariance over the resamples between the differences at every
-two steps of each comparison, one line per pair of steps, the smaller
-step first: each step's variance is in the other output."""
-function covariances(series::AbstractDict)
+"""Each comparison's difference at every step: at the thresholds from
+all of the calibration run, and in each resample."""
+function step_differences(
+    measured::AbstractVector,
+    full::Limits,
+    resampled::Vector{Limits},
+)
     rows = NamedTuple[]
-    for (key, steps) in series
-        for (i, (step, x)) in enumerate(steps)
-            for (other_step, y) in steps[(i + 1):end]
-                (first, second) = minmax(step, other_step)
-                push!(
-                    rows,
-                    (
-                        key...,
-                        step = first,
-                        other_step = second,
-                        covariance = cov(x, y),
-                    ),
-                )
-            end
-        end
-    end
-
-    return DataFrame(rows)
-end
-
-function main(parsed::AbstractDict)
-    (run, calibration) = (parsed["run"], parsed["calibration"])
-    level = parsed["level"]
-
-    # The calibration run, one wide table per cell size: a row per
-    # simulation, a column per compared procedure, none missing.
-    files = record_files(calibration)
-    parts = Vector{DataFrame}(undef, length(files))
-    Threads.@threads for i in eachindex(files)
-        parts[i] = smallest_file(calibration, files[i])
-    end
-    smallest = filter(x -> x.test in compared(), reduce(vcat, parts))
-    wide = Dict{Tuple{Int,Int},DataFrame}()
-    for (key, cell) in pairs(groupby(smallest, [:systems, :topics]))
-        table = unstack(cell, :simulation, :test, :smallest)
-        wide[(key.systems, key.topics)] = disallowmissing(table)
-    end
-    # Sorted, so that the resamples draw from the cell sizes in the same
-    # order on every machine.
-    cells = sort(collect(keys(wide)))
-
-    # The measured run, in memory.
-    files = record_files(run)
-    loaded = Vector{Union{FileRejections,Nothing}}(undef, length(files))
-    Threads.@threads for i in eachindex(files)
-        loaded[i] = rejections_file(run, files[i])
-    end
-    measured = filter(!isnothing, loaded)
-
-    # The thresholds from all of the calibration run, then from each
-    # resample of it.
-    full = Dict{Tuple{Int,Int},Dict{String,Float64}}()
-    for x in cells
-        full[x] = thresholds(wide[x], 1:nrow(wide[x]), level)
-    end
-    rng = Xoshiro(parsed["seed"])
-    resampled = map(1:parsed["resamples"]) do _
-        resample(wide, cells, rng, level)
-    end
-
-    rows = NamedTuple[]
-    series = Dict{NamedTuple,Vector{Tuple{Float64,Vector{Float64}}}}()
     for file in measured
         cell = (file.systems, file.topics)
         for measure in ("any", "per_pair")
             for competitor in competitors()
-                differences = map(resampled) do x
+                resamples = map(resampled) do x
                     difference(file, measure, competitor, x[cell])
                 end
-                key = (
-                    competitor = competitor,
-                    systems = file.systems,
-                    topics = file.topics,
-                    measure = measure,
-                )
-                push!(get!(series, key, []), (file.step, differences))
                 push!(
                     rows,
                     (
@@ -270,30 +255,88 @@ function main(parsed::AbstractDict)
                             competitor,
                             full[cell],
                         ),
-                        threshold_variance = var(differences),
+                        resamples = resamples,
                     ),
                 )
             end
         end
     end
-    CSV.write(parsed["output"], DataFrame(rows))
-    CSV.write(parsed["covariance"], covariances(series))
 
-    with_logger(ConsoleLogger(stderr, Logging.Info)) do
-        @info(
-            "bootstrap",
-            cells = length(cells),
-            files = length(measured),
-            resamples = length(resampled),
-        )
-        for cell in cells
-            for test in compared()
-                n = count(x -> x[cell][test] == -Inf, resampled)
-                if n > 0
-                    @info "not calibratable in $n resamples" cell test
-                end
+    return DataFrame(rows)
+end
+
+"""Each step's difference and its variance over the resamples."""
+function variances(steps::DataFrame)
+    with_variance = transform(
+        steps,
+        :resamples => ByRow(var) => :threshold_variance,
+    )
+
+    return select(with_variance, Not(:resamples))
+end
+
+"""The covariance over the resamples between the differences at every
+two steps of each comparison, one line per pair of steps, the smaller
+step first; each step's variance is in the other output."""
+function covariances(steps::DataFrame)
+    comparison = [:competitor, :systems, :topics, :measure]
+
+    return combine(groupby(steps, comparison)) do x
+        (first, second, values) = (Float64[], Float64[], Float64[])
+        for i in 1:nrow(x)
+            for j in (i + 1):nrow(x)
+                (a, b) = minmax(x.step[i], x.step[j])
+                push!(first, a)
+                push!(second, b)
+                push!(values, cov(x.resamples[i], x.resamples[j]))
             end
         end
+        (step = first, other_step = second, covariance = values)
+    end
+end
+
+"""How many cell sizes, files and resamples, and how often a procedure
+was not calibratable in a resample."""
+function report(
+    calibration::Calibration,
+    measured::AbstractVector,
+    resampled::Vector{Limits},
+)
+    @info(
+        "bootstrap",
+        cells = length(calibration.cells),
+        files = length(measured),
+        resamples = length(resampled),
+    )
+    for cell in calibration.cells
+        for test in compared()
+            n = count(x -> x[cell][test] == -Inf, resampled)
+            if n > 0
+                @info "not calibratable in $n resamples" cell test
+            end
+        end
+    end
+
+    return nothing
+end
+
+function main(parsed::AbstractDict)
+    level = parsed["level"]
+    calibration = read_calibration(parsed["calibration"])
+    measured = read_measured(parsed["run"])
+
+    full = full_thresholds(calibration, level)
+    rng = Xoshiro(parsed["seed"])
+    resampled = map(1:parsed["resamples"]) do _
+        resample(calibration, rng, level)
+    end
+
+    steps = step_differences(measured, full, resampled)
+    CSV.write(parsed["output"], variances(steps))
+    CSV.write(parsed["covariance"], covariances(steps))
+
+    with_logger(ConsoleLogger(stderr, Logging.Info)) do
+        report(calibration, measured, resampled)
     end
 
     return nothing
