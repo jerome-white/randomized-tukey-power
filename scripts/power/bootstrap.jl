@@ -45,7 +45,12 @@ function parse_cli(args)
         arg_type = Int
 
         "--output"
-        help = "File to write the variances to, as CSV"
+        help = "File to write each step's variance to, as CSV"
+        required = true
+        arg_type = String
+
+        "--covariance"
+        help = "File to write the covariances between steps to, as CSV"
         required = true
         arg_type = String
     end
@@ -170,6 +175,31 @@ function difference(
     return tukey - other
 end
 
+"""The covariance over the resamples between the differences at every
+two steps of each comparison, one line per pair of steps, the smaller
+step first: each step's variance is in the other output."""
+function covariances(series::AbstractDict)
+    rows = NamedTuple[]
+    for (key, steps) in series
+        for (i, (step, x)) in enumerate(steps)
+            for (other_step, y) in steps[(i + 1):end]
+                (first, second) = minmax(step, other_step)
+                push!(
+                    rows,
+                    (
+                        key...,
+                        step = first,
+                        other_step = second,
+                        covariance = cov(x, y),
+                    ),
+                )
+            end
+        end
+    end
+
+    return DataFrame(rows)
+end
+
 function main(parsed::AbstractDict)
     (run, calibration) = (parsed["run"], parsed["calibration"])
     level = parsed["level"]
@@ -211,6 +241,7 @@ function main(parsed::AbstractDict)
     end
 
     rows = NamedTuple[]
+    series = Dict{NamedTuple,Vector{Tuple{Float64,Vector{Float64}}}}()
     for file in measured
         cell = (file.systems, file.topics)
         for measure in ("any", "per_pair")
@@ -218,6 +249,13 @@ function main(parsed::AbstractDict)
                 differences = map(resampled) do x
                     difference(file, measure, competitor, x[cell])
                 end
+                key = (
+                    competitor = competitor,
+                    systems = file.systems,
+                    topics = file.topics,
+                    measure = measure,
+                )
+                push!(get!(series, key, []), (file.step, differences))
                 push!(
                     rows,
                     (
@@ -239,6 +277,7 @@ function main(parsed::AbstractDict)
         end
     end
     CSV.write(parsed["output"], DataFrame(rows))
+    CSV.write(parsed["covariance"], covariances(series))
 
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
         @info(
