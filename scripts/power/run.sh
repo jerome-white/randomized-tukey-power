@@ -38,7 +38,8 @@ Usage: $0 -r RUN [-c CALIBRATION] -o OUTPUT
  -r Folder of a run with records/ and tukey/
  -c Run at step 0 to calibrate the thresholds on; without it, alpha
  -o Folder to write measures.csv, comparisons.csv, verdicts.csv, run.json
-    and log to, and thresholds.csv and bootstrap.csv if calibrated
+    and log to, and thresholds.csv, bootstrap.csv and covariance.csv if
+    calibrated
 EOF
             exit 0
             ;;
@@ -119,7 +120,8 @@ else
         --output $_output/thresholds.csv \
         2>> $_output/log
     _measure_at="--thresholds $_output/thresholds.csv"
-    _judge_at="$_measure_at --bootstrap $_output/bootstrap.csv"
+    _judge_at="$_measure_at --bootstrap $_output/bootstrap.csv \
+        --covariance $_output/covariance.csv"
 fi
 
 julia $ROOT/scripts/power/measures.jl \
@@ -135,6 +137,7 @@ if [ -n "${_calibration:-}" ]; then
         --resamples $_resamples \
         --seed $_seed \
         --output $_output/bootstrap.csv \
+        --covariance $_output/covariance.csv \
         2>> $_output/log
 fi
 julia $ROOT/scripts/power/judge.jl \

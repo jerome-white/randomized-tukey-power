@@ -22,8 +22,8 @@ first runs `thresholds.jl` on CALIBRATION at the plan's level (0.05) and
 floor (0.04), writes `thresholds.csv` to OUTPUT, and measures and judges
 at those thresholds instead of alpha; after measuring, it runs
 `bootstrap.jl` with the plan's 200 resamples and seed 5, writes
-`bootstrap.csv`, and judges with the thresholds' uncertainty added to
-the errors.
+`bootstrap.csv` and `covariance.csv`, and judges with the thresholds'
+uncertainty added to the errors.
 
 The analysis of run A at alpha is `results/power/alpha`, from
 `-r results/reduced/20261229-005225`; the analysis at equal achieved
@@ -116,7 +116,8 @@ The CSVs are averages over runs and name no TREC run.
 ```bash
 julia --project=. --threads=auto scripts/power/bootstrap.jl \
     --run RUN --calibration CALIBRATION --level 0.05 \
-    --resamples 200 --seed 5 --output bootstrap.csv
+    --resamples 200 --seed 5 --output bootstrap.csv \
+    --covariance covariance.csv
 ```
 
 The plan adds the calibrated thresholds' own uncertainty to the errors
@@ -136,8 +137,14 @@ threshold in each, as `thresholds.jl` does (one not calibratable in a
 resample rejects nothing there); and writes, for every comparison of
 any-pair and per-pair power, the difference at the thresholds from all
 of CALIBRATION, which must be the one in `comparisons.csv`, and the
-variance of the difference over the resamples. Standard error gives
-how often a procedure was not calibratable in a resample.
+variance of the difference over the resamples. To `--covariance` it
+writes, for each comparison and every two of its steps (the smaller
+first), the covariance of the two steps' differences over the
+resamples: the steps of a cell size share each resample's thresholds,
+so their bootstrap errors are not independent. These are summaries of
+the resamples, which are not kept: the same seed gives them again.
+Standard error gives how often a procedure was not calibratable in a
+resample.
 
 ## Verdicts
 
@@ -145,7 +152,8 @@ how often a procedure was not calibratable in a resample.
 julia --project=. scripts/power/judge.jl \
     --measures OUTPUT/measures.csv --comparisons OUTPUT/comparisons.csv \
     --margin 3 --power 0.1 --ceiling 0.95 --max-step 0.15 \
-    [--thresholds thresholds.csv] [--bootstrap bootstrap.csv]
+    [--thresholds thresholds.csv] \
+    [--bootstrap bootstrap.csv --covariance covariance.csv]
 ```
 
 Applies the plan's rules to any-pair and per-pair power over all pairs,
@@ -182,6 +190,9 @@ classified, the root sum of squares of its paired error and the
 bootstrap's standard deviation. The judge stops if a judged comparison
 has no bootstrap, or if the bootstrap's difference differs from the
 comparison's by more than 1e-12, since then the two were made at
-different thresholds. The average difference's error is then computed
-from these total errors, which understates it (README section 8).
+different thresholds. `--covariance` must come with it: the average
+difference's error is then the square root of the counted steps'
+squared paired errors plus the bootstrap's variances and covariances
+over every pair of counted steps, over their number (README section
+8).
 Question 1's second part is reported too but belongs to alpha.
