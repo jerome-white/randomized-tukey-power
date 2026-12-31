@@ -1008,13 +1008,18 @@ was computed (issue #68):
   simulations. Where the verdict and the average disagree, for instance
   a verdict that holds with an average near zero, the curves may cross;
   the report says so and looks at them.
-- Added on 2026-12-30, before the bootstrap was run on runs A and B
-  (#71): at calibrated thresholds, the average's error is computed the
-  same way from each step's total error, paired and bootstrap. The
-  bootstrap's part is not independent across steps, since all the steps
-  of a cell size share each resample's thresholds, so this error
-  understates the average's uncertainty there. The average still
-  decides nothing; the verdicts use each step's own total error.
+- Added on 2026-12-30 and revised on 2026-12-31, before the bootstrap
+  was run on runs A and B (#71): at calibrated thresholds, the
+  bootstrap's part of the error is not independent across steps, since
+  all the steps of a cell size share each resample's thresholds. The
+  bootstrap therefore also reports, for each comparison, the covariance
+  over the resamples between the differences at any two steps. The
+  average's error is the square root of the sum of the counted steps'
+  squared paired errors plus the sum of the bootstrap's covariances
+  over every pair of counted steps (each step's variance included),
+  divided by the number of counted steps. At alpha there is no
+  bootstrap part and this is the error above. The verdicts use each
+  step's own total error, as before; the average still decides nothing.
 
 These are findings about the paper's measurement, reported beside the
 replication's verdict; they do not change it. Recorded on 2026-12-28, before
