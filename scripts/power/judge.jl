@@ -49,6 +49,10 @@ function parse_cli(args)
         "--bootstrap"
         help = "bootstrap.csv, to add the thresholds' uncertainty"
         arg_type = String
+
+        "--covariance"
+        help = "The bootstrap's covariances between steps; with --bootstrap"
+        arg_type = String
     end
 
     return parse_args(args, s)
@@ -84,19 +88,60 @@ function adjacent(f, classes::AbstractVector)
     return false
 end
 
-"""The average difference over the steps that count (below, level or
-above), and its Monte Carlo error: the square root of the sum of the
-steps' squared errors over their number, the steps being separate
-simulations. A descriptive summary that decides nothing (README section
-8); missing where no step counts."""
-function average(steps::AbstractDataFrame)
-    counted = filter(x -> x.class in ("below", "level", "above"), steps)
-    k = nrow(counted)
+"""The steps of one comparison that count: below, level or above."""
+function counted(steps::AbstractDataFrame)
+    return filter(x -> x.class in ("below", "level", "above"), steps)
+end
+
+"""The average difference over the steps that count, and its Monte
+Carlo error: the square root of the sum of the steps' squared errors
+over their number, the steps being separate simulations. A descriptive
+summary that decides nothing (README section 8); missing where no step
+counts."""
+function average(steps::AbstractDataFrame, covariance::Nothing)
+    counting = counted(steps)
+    k = nrow(counting)
     if k == 0
         average = average_error = missing
     else
-        average = mean(counted.difference)
-        average_error = norm(counted.mc_error) / k
+        average = mean(counting.difference)
+        average_error = norm(counting.mc_error) / k
+    end
+
+    return (average=average, average_error=average_error)
+end
+
+"""The average difference over the steps that count, and its error with
+the bootstrap: the square root of the sum of the steps' squared paired
+errors plus the sum of the bootstrap's covariances over every pair of
+counted steps, each step's variance included, over their number. The
+bootstrap's part is shared by the steps, since they share each
+resample's thresholds (README section 8)."""
+function average(steps::AbstractDataFrame, covariance::DataFrame)
+    counting = counted(steps)
+    k = nrow(counting)
+    if k == 0
+        average = average_error = missing
+    else
+        key = first(counting)
+        shared = Set(counting.step)
+        between = filter(
+            x -> x.competitor == key.competitor &&
+                 x.systems == key.systems &&
+                 x.topics == key.topics &&
+                 x.measure == key.measure &&
+                 x.step in shared &&
+                 x.other_step in shared,
+            covariance,
+        )
+        # Each pair of steps is listed once, so it counts twice.
+        threshold =
+            sum(counting.threshold_variance) +
+            2 * sum(between.covariance; init = 0.0)
+
+        average = mean(counting.difference)
+        paired = norm(counting.paired_error)
+        average_error = norm((paired, sqrt(max(threshold, 0.0)))) / k
     end
 
     return (average=average, average_error=average_error)
@@ -145,16 +190,18 @@ function with_bootstrap(judged::DataFrame, bootstrap::DataFrame)
 
     joined = transform(
         joined,
+        :mc_error => :paired_error,
         [:mc_error, :threshold_variance] =>
             ByRow((x, y) -> norm((x, sqrt(y)))) => :mc_error,
     )
 
-    return select(joined, Not([:bootstrap_difference, :threshold_variance]))
+    return select(joined, Not(:bootstrap_difference))
 end
 
 function judge_comparisons(
     comparisons::DataFrame,
     bootstrap::Union{DataFrame,Nothing},
+    covariance::Union{DataFrame,Nothing},
     margin::Real,
     power::Real,
     ceiling::Real,
@@ -185,7 +232,7 @@ function judge_comparisons(
             left_out = count(==("left out"), x.class),
             not_counted = count(==("not counted"), x.class),
             verdict = verdict(x.class),
-            average(x)...,
+            average(x, covariance)...,
         )
     end
 
@@ -307,15 +354,24 @@ function main(parsed::AbstractDict)
     margin = parsed["margin"]
     power = parsed["power"]
     max_step = parsed["max-step"]
+    if isnothing(parsed["bootstrap"]) != isnothing(parsed["covariance"])
+        throw(ArgumentError("--bootstrap and --covariance go together"))
+    end
     bootstrap = if isnothing(parsed["bootstrap"])
         nothing
     else
         DataFrame(CSV.File(parsed["bootstrap"]))
     end
+    covariance = if isnothing(parsed["covariance"])
+        nothing
+    else
+        DataFrame(CSV.File(parsed["covariance"]))
+    end
 
     verdicts = judge_comparisons(
         comparisons,
         bootstrap,
+        covariance,
         margin,
         power,
         parsed["ceiling"],
