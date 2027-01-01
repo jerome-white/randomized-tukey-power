@@ -134,6 +134,7 @@ if [ -n "${_calibration:-}" ]; then
         --run $_run \
         --calibration $_calibration \
         --level $_alpha \
+        --floor $_floor \
         --resamples $_resamples \
         --seed $_seed \
         --output $_output/bootstrap.csv \

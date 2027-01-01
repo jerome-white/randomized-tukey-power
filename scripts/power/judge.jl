@@ -212,7 +212,7 @@ function with_bootstrap(judged::DataFrame, bootstrap::Bootstrap)
     joined = innerjoin(
         judged,
         rename(bootstrap.variances, :difference => :bootstrap_difference),
-        on = [:competitor, :systems, :topics, :step, :measure],
+        on = [:competitor, :metric, :systems, :topics, :step, :measure],
         order = :left,
     )
     if nrow(joined) != nrow(judged)

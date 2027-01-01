@@ -39,60 +39,6 @@ function parse_cli(args)
     return parse_args(args, s)
 end
 
-"""One procedure's threshold in one cell size, the FWER it achieves and
-that FWER's Monte Carlo error, and the plan's status: calibrated, below
-the floor (not at equal achieved error), or not calibratable."""
-function threshold_row(smallest::AbstractVector, level::Real, floor::Real)
-    n = length(smallest)
-    threshold = calibrated(smallest, level)
-    if ismissing(threshold)
-        return (
-            n = n,
-            threshold = missing,
-            fwer = missing,
-            mc_error = missing,
-            status = "not calibratable",
-        )
-    end
-
-    rejected = smallest .<= threshold
-    fwer = mean(rejected)
-    status = if fwer < floor
-        "below floor"
-    else
-        "calibrated"
-    end
-
-    return (
-        n = n,
-        threshold = threshold,
-        fwer = fwer,
-        mc_error = std(rejected) / sqrt(n),
-        status = status,
-    )
-end
-
-"""Each procedure's threshold in each cell size of the calibration run,
-a line each, the cell sizes in order."""
-function threshold_table(calibration::Calibration, level::Real, floor::Real)
-    rows = NamedTuple[]
-    for cell in calibration.cells
-        table = calibration.tables[cell]
-        for test in names(table)
-            push!(
-                rows,
-                (
-                    columns(cell)...,
-                    test = test,
-                    threshold_row(table[!, test], level, floor)...,
-                ),
-            )
-        end
-    end
-
-    return DataFrame(rows)
-end
-
 """The tally of the statuses, and each procedure not calibrated."""
 function report(calibration::Calibration, thresholds::DataFrame)
     tables = values(calibration.tables)

@@ -23,8 +23,6 @@ export Cell
 export cell_columns
 export columns
 export record_files
-export each_simulation
-export raw_pvalues
 export Simulations
 export load
 export Thresholds
@@ -35,8 +33,8 @@ export limit
 export read_table
 export rejected
 export per_simulation
-export smallest_file
 export calibrated
 export Calibration
+export threshold_table
 
 end

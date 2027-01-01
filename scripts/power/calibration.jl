@@ -4,33 +4,6 @@
 
 using DataFrames
 
-"""Each procedure's smallest adjusted p-value in each simulation at step
-0 of one record file, with the file's cell size and the simulation it
-comes from; nothing if the file holds no simulation at step 0."""
-function smallest_file(run::AbstractString, file::AbstractString)
-    rows = NamedTuple[]
-    each_simulation(run, file) do record, library
-        if record["step"] == 0
-            pairs = collect(keys(record["pvalues"]["ttest"]))
-            for p in procedures()
-                raw = raw_pvalues(p, record, library, pairs)
-                push!(
-                    rows,
-                    (
-                        systems = length(record["scores"]),
-                        topics = length(record["topics"]),
-                        simulation = (record["run"], record["simulation"]),
-                        test = p.name,
-                        smallest = minimum(adjusted(p, raw)),
-                    ),
-                )
-            end
-        end
-    end
-
-    return DataFrame(rows)
-end
-
 """The largest observed value of `smallest` at which the share of
 simulations with a smallest adjusted p-value at most that value is at
 most `level`; missing if there is none. Ties are why the share is taken
@@ -90,4 +63,58 @@ function load(
     cells = sort(collect(keys(tables)))
 
     return Calibration(tables, cells)
+end
+
+"""One procedure's threshold in one cell size, the FWER it achieves and
+that FWER's Monte Carlo error, and the plan's status: calibrated, below
+the floor (not at equal achieved error), or not calibratable."""
+function threshold_row(smallest::AbstractVector, level::Real, floor::Real)
+    n = length(smallest)
+    threshold = calibrated(smallest, level)
+    if ismissing(threshold)
+        return (
+            n = n,
+            threshold = missing,
+            fwer = missing,
+            mc_error = missing,
+            status = "not calibratable",
+        )
+    end
+
+    rejects = smallest .<= threshold
+    fwer = mean(rejects)
+    status = if fwer < floor
+        "below floor"
+    else
+        "calibrated"
+    end
+
+    return (
+        n = n,
+        threshold = threshold,
+        fwer = fwer,
+        mc_error = std(rejects) / sqrt(n),
+        status = status,
+    )
+end
+
+"""Each procedure's threshold in each cell size of the calibration run,
+a line each, the cell sizes in order."""
+function threshold_table(calibration::Calibration, level::Real, floor::Real)
+    rows = NamedTuple[]
+    for cell in calibration.cells
+        table = calibration.tables[cell]
+        for test in names(table)
+            push!(
+                rows,
+                (
+                    columns(cell)...,
+                    test = test,
+                    threshold_row(table[!, test], level, floor)...,
+                ),
+            )
+        end
+    end
+
+    return DataFrame(rows)
 end
