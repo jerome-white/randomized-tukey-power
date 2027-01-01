@@ -1087,16 +1087,23 @@ Bonferroni or Holm, crossing them by effect size. Part of its advantage
 over those t-tests may be calibration: their FWER at alpha is well below
 0.05 (Figure 1), and #39 compares the tests at equal achieved error.
 
-#### Findings for #39: power at equal achieved error (preliminary)
+#### Findings for #39: power at equal achieved error
 
-Preliminary: the errors below leave out the thresholds' own
-uncertainty, which the plan adds by a bootstrap of run B (#71); a
-verdict near the margin may change once it is added. From run A
-(`20261229-005225`) at thresholds calibrated on run B
+From run A (`20261229-005225`) at thresholds calibrated on run B
 (`20261229-050235`), with `scripts/power/run.sh -c`
 (`results/power/calibrated`: `thresholds.csv`, `measures.csv`,
-`comparisons.csv`, `verdicts.csv`, `log`).
+`comparisons.csv`, `bootstrap.csv`, `covariance.csv`, `verdicts.csv`,
+`log`, `run.json`). The errors include the thresholds' own uncertainty,
+by the plan's bootstrap of run B (200 resamples, seed 5; #71).
 
+- **What the bootstrap changed.** These findings were first recorded
+  without it (`verdicts.csv` at commit `e3655d7`). With it, one verdict
+  changed: Wilcoxon with Holm, by any-pair power at 3 systems and 30
+  topics, from holds (19 below, 1 level) to mixed (18 below, 2 level)
+  [verified: `verdicts.csv` at both commits]. Every other statement
+  below held before and holds with it. Wilcoxon with Holm at 10 systems
+  and 10 topics was not calibratable in any of the 200 resamples
+  [verified: `log`].
 - **The calibration.** Of the 108 procedures and cell sizes, 101 are
   calibrated, 4 are below the floor (Wilcoxon unadjusted, with
   Bonferroni and with Holm at 5 systems and 10 topics; the t-test with
@@ -1130,12 +1137,13 @@ verdict near the margin may change once it is added. From run A
   lower at most steps up to 0.075, by up to 0.037, and higher at most
   steps from 0.080 on, by up to 0.023, where the t-test levels off near
   0.95 [verified: `comparisons.csv`]. Only at 10 systems and 10 topics
-  is it above at most steps. These verdicts are the ones nearest the
-  margin, and the likeliest to change with #71's errors [reasoned].
+  is it above at most steps. These verdicts were the nearest the
+  margin; none changed with the bootstrap's errors [verified:
+  `verdicts.csv` at both commits].
 - **Against Wilcoxon with BH or Holm, by any-pair power, the ordering
-  holds or is mixed** in every cell size that is judged, including 10
-  systems and 10 topics against BH, overturned at alpha [verified:
-  `verdicts.csv`].
+  holds or is mixed** in every cell size that is judged (13 hold, 3
+  mixed), including 10 systems and 10 topics against BH, overturned at
+  alpha [verified: `verdicts.csv`].
 
 So at equal achieved error the paper's ordering is supported: the
 randomized Tukey HSD's advantage over the t-tests with Bonferroni or
