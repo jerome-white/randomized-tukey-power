@@ -1,9 +1,9 @@
 {
-  "start": "2026-12-30T15:01:13Z",
-  "commit": "33072fe69c7a6ff46ce0e50df14bf1511ec9316a",
+  "start": "2027-01-01T11:13:45Z",
+  "commit": "e828104cfe3a51fd8ad1732806f6250183e2d3f8",
   "julia": "julia version 1.13.2",
   "threads": 10,
-  "run": "results/reduced/20261229-005225",
+  "run": "/Users/jerome/Documents/git/randomized-tukey-power/results/reduced/20261229-005225",
   "calibration": null,
   "plan": {
     "alpha": 0.05,
@@ -11,7 +11,9 @@
     "margin": 3,
     "power": 0.1,
     "ceiling": 0.95,
-    "max_step": 0.15
+    "max_step": 0.15,
+    "resamples": null,
+    "seed": null
   },
-  "end": "2026-12-30T15:01:52Z"
+  "end": "2027-01-01T11:14:17Z"
 }

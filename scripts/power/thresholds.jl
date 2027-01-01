@@ -7,9 +7,8 @@ using DataFrames
 using Logging
 using Statistics
 
-include("procedures.jl")
-include("records.jl")
-include("calibration.jl")
+include("Power.jl")
+using .Power
 
 function parse_cli(args)
     s = ArgParseSettings(
@@ -40,66 +39,35 @@ function parse_cli(args)
     return parse_args(args, s)
 end
 
-"""One procedure's threshold in one cell size, the FWER it achieves and
-that FWER's Monte Carlo error, and the plan's status: calibrated, below
-the floor (not at equal achieved error), or not calibratable."""
-function threshold_row(smallest::AbstractVector, level::Real, floor::Real)
-    n = length(smallest)
-    threshold = calibrated(smallest, level)
-    if ismissing(threshold)
-        return (
-            n = n,
-            threshold = missing,
-            fwer = missing,
-            mc_error = missing,
-            status = "not calibratable",
+"""The tally of the statuses, and each procedure not calibrated."""
+function report(calibration::Calibration, thresholds::DataFrame)
+    tables = values(calibration.tables)
+    n = sum(x -> nrow(x) * ncol(x), tables)
+    @info "$(length(tables)) cell sizes; $n values at step 0"
+    for row in eachrow(combine(groupby(thresholds, :status), nrow => :n))
+        @info "$(row.status): $(row.n)"
+    end
+    for row in eachrow(filter(x -> x.status != "calibrated", thresholds))
+        @info(
+            row.status,
+            row.metric,
+            row.systems,
+            row.topics,
+            row.test,
+            row.fwer,
         )
     end
 
-    rejected = smallest .<= threshold
-    fwer = mean(rejected)
-    status = if fwer < floor
-        "below floor"
-    else
-        "calibrated"
-    end
-
-    return (
-        n = n,
-        threshold = threshold,
-        fwer = fwer,
-        mc_error = std(rejected) / sqrt(n),
-        status = status,
-    )
+    return nothing
 end
 
 function main(parsed::AbstractDict)
-    run = parsed["run"]
-    files = record_files(run)
-    parts = Vector{DataFrame}(undef, length(files))
-    Threads.@threads for i in eachindex(files)
-        parts[i] = smallest_file(run, files[i])
-    end
-    smallest = reduce(vcat, parts)
-
-    thresholds = combine(
-        groupby(smallest, [:systems, :topics, :test]),
-        :smallest =>
-            (x -> threshold_row(x, parsed["level"], parsed["floor"])) =>
-                AsTable,
-    )
+    calibration = load(Calibration, parsed["run"])
+    thresholds = threshold_table(calibration, parsed["level"], parsed["floor"])
     CSV.write(parsed["output"], thresholds)
 
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
-        @info "$(length(files)) files; $(nrow(smallest)) values at step 0"
-        for row in eachrow(combine(groupby(thresholds, :status), nrow => :n))
-            @info "$(row.status): $(row.n)"
-        end
-        for row in eachrow(thresholds)
-            if row.status != "calibrated"
-                @info(row.status, row.systems, row.topics, row.test, row.fwer)
-            end
-        end
+        report(calibration, thresholds)
     end
 
     return nothing

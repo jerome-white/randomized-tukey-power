@@ -2,7 +2,8 @@
 #
 # The power analysis of a run, at alpha or at thresholds calibrated on
 # another run: thresholds.jl if calibrated, measures.jl, bootstrap.jl if
-# calibrated, then judge.jl. See README.md.
+# calibrated, judge.jl, then near-zero.jl at alpha or check-calibration.jl
+# if calibrated. See README.md.
 #
 
 set -eu
@@ -38,8 +39,8 @@ Usage: $0 -r RUN [-c CALIBRATION] -o OUTPUT
  -r Folder of a run with records/ and tukey/
  -c Run at step 0 to calibrate the thresholds on; without it, alpha
  -o Folder to write measures.csv, comparisons.csv, verdicts.csv, run.json
-    and log to, and thresholds.csv, bootstrap.csv and covariance.csv if
-    calibrated
+    and log to; near-zero.csv at alpha; thresholds.csv, bootstrap.csv,
+    covariance.csv and calibration-check.csv if calibrated
 EOF
             exit 0
             ;;
@@ -111,7 +112,7 @@ jq --null-input \
 # thresholds calibrated on the other run.
 if [ -z ${_calibration:-} ]; then
     _measure_at="--alpha $_alpha"
-    _judge_at=
+    _judge_at=$_measure_at
 else
     julia $ROOT/scripts/power/thresholds.jl \
         --run $_calibration \
@@ -134,6 +135,7 @@ if [ -n "${_calibration:-}" ]; then
         --run $_run \
         --calibration $_calibration \
         --level $_alpha \
+        --floor $_floor \
         --resamples $_resamples \
         --seed $_seed \
         --output $_output/bootstrap.csv \
@@ -141,7 +143,6 @@ if [ -n "${_calibration:-}" ]; then
         2>> $_output/log
 fi
 julia $ROOT/scripts/power/judge.jl \
-    --measures $_output/measures.csv \
     --comparisons $_output/comparisons.csv \
     --margin $_margin \
     --power $_power \
@@ -150,6 +151,25 @@ julia $ROOT/scripts/power/judge.jl \
     $_judge_at \
     > $_output/verdicts.csv \
     2>> $_output/log
+
+# Question 1's second part belongs to alpha; the calibration's check to
+# the calibrated thresholds.
+if [ -z "${_calibration:-}" ]; then
+    julia $ROOT/scripts/power/near-zero.jl \
+        --measures $_output/measures.csv \
+        --margin $_margin \
+        --power $_power \
+        --max-step $_max_step \
+        > $_output/near-zero.csv \
+        2>> $_output/log
+else
+    julia $ROOT/scripts/power/check-calibration.jl \
+        --measures $_output/measures.csv \
+        --thresholds $_output/thresholds.csv \
+        --margin $_margin \
+        > $_output/calibration-check.csv \
+        2>> $_output/log
+fi
 
 tmp=`mktemp`
 jq --arg end `now` '.end = $end' $record > $tmp

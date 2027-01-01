@@ -1071,8 +1071,8 @@ overturned, 28 hold and 5 are mixed [verified: `verdicts.csv`].
   it is below [verified: `verdicts.csv`].
 - **The randomized Tukey HSD's per-pair power is not near zero at 5 and
   10 systems**: it reaches 0.28 to 0.64 at step 0.15, and question 1's
-  second part fails in all six cells [verified: `measures.csv`, judge.jl's
-  report]. Its complete power there is 0 at every step [verified], as
+  second part fails in all six cells [verified: `measures.csv`,
+  `near-zero.csv`]. Its complete power there is 0 at every step [verified], as
   the paper reports: "virtually no power" holds of complete power only.
   Its per-pair curves level off at 5 and 10 systems while the others
   keep rising (`per_pair.png`), perhaps because it misses close pairs

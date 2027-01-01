@@ -14,36 +14,64 @@ scripts/power/run.sh -r RUN [-c CALIBRATION] -o OUTPUT
 
 Runs `measures.jl` at alpha 0.05, then `judge.jl` with the plan's margin
 (3), power floor (0.1), ceiling (0.95) and last step (0.15), set at the
-top of the script, writing to OUTPUT the three CSVs, `log` (what the
-scripts report on standard error) and `run.json`, a record of the run as
-the replication runner makes one: start and end, commit, Julia version
-and threads, the runs, and the plan's values. With `-c`, it
-first runs `thresholds.jl` on CALIBRATION at the plan's level (0.05) and
-floor (0.04), writes `thresholds.csv` to OUTPUT, and measures and judges
-at those thresholds instead of alpha; after measuring, it runs
-`bootstrap.jl` with the plan's 200 resamples and seed 5, writes
-`bootstrap.csv` and `covariance.csv`, and judges with the thresholds'
-uncertainty added to the errors.
+top of the script, then `near-zero.jl`. It writes to OUTPUT
+`measures.csv`, `comparisons.csv`, `verdicts.csv` and `near-zero.csv`,
+`log` (what the scripts report on standard error) and `run.json`, a
+record of the run as the replication runner makes one: start and end,
+commit, Julia version and threads, the runs, and the plan's values.
+
+With `-c`, it first runs `thresholds.jl` on CALIBRATION at the plan's
+level (0.05) and floor (0.04) and writes `thresholds.csv`; measures at
+those thresholds instead of alpha; runs `bootstrap.jl` with the plan's
+200 resamples and seed 5 and writes `bootstrap.csv` and
+`covariance.csv`; judges with the thresholds' uncertainty added to the
+errors; and runs `check-calibration.jl` in place of `near-zero.jl`,
+writing `calibration-check.csv`.
 
 The analysis of run A at alpha is `results/power/alpha`, from
 `-r results/reduced/20261229-005225`; the analysis at equal achieved
 error (#39) is `results/power/calibrated`, from
 `-r results/reduced/20261229-005225 -c results/reduced/20261229-050235`.
 
-## The procedures
+## The Power module
 
-[procedures.jl](procedures.jl), included by the scripts, lists the
-authors' twelve procedures in the order of their per-run files: the
-t-test and the Wilcoxon test unadjusted and with Bonferroni, Holm,
-Benjamini-Hochberg and Benjamini-Yekutieli, the randomized Tukey HSD,
-and ANOVA with Tukey. It turns each simulation's raw p-values into
-adjusted p-values, with MultipleTesting.jl, so that a procedure at
-threshold `t` rejects the pairs whose adjusted p-value is at most `t`:
-at `t` = alpha the authors' decision, at another `t` the same procedure
-at level `t`. It also lists the four competitors. [records.jl](records.jl),
-also included, reads a run's record files with their `tukey/`
-counterparts, and [calibration.jl](calibration.jl) a run's smallest
-adjusted p-values at step 0 and the plan's rule for a threshold.
+Each script is a command-line wrapper around [Power.jl](Power.jl), a
+module that holds the types and methods they share:
+
+- [procedures.jl](procedures.jl): the authors' twelve procedures, in the
+  order of their per-run files (the t-test and the Wilcoxon test
+  unadjusted and with Bonferroni, Holm, Benjamini-Hochberg and
+  Benjamini-Yekutieli, the randomized Tukey HSD, and ANOVA with Tukey),
+  each turning a simulation's raw p-values into adjusted p-values with
+  MultipleTesting.jl; and the four competitors.
+- [cells.jl](cells.jl): `Cell`, a cell size: the metric, the numbers of
+  systems and of topics. Every table keys its lines by the cell's
+  three columns, so a run with two metrics keeps them apart.
+- [records.jl](records.jl): `Simulations`, one record file read once,
+  with its cell size and step, the pairs' distances, each procedure's
+  adjusted p-values (a row per pair, a column per simulation) and the
+  authors' recorded decisions; `load(Simulations, run, file)`.
+- [limits.jl](limits.jl): the thresholds a procedure rejects at,
+  `Alpha` (every procedure at one level) or `Calibrated` (each its own,
+  from `thresholds.csv`, with its status), and `limit(t, cell, test)`
+  for each. A script's `--alpha` or `--thresholds` picks one.
+- [rejections.jl](rejections.jl): power at a threshold, in one place.
+  `rejected(s, test, t)` is a procedure's rejections in a file's
+  simulations: a pair is rejected when its adjusted p-value is at most
+  the threshold. `per_simulation` turns them into a measure per
+  simulation: at least one pair rejected (`fwer` at step 0, `any`
+  above it), every pair (`complete`), or the share of pairs
+  (`per_pair`).
+- [calibration.jl](calibration.jl): `Calibration`, a run's smallest
+  adjusted p-value per simulation and procedure at step 0, by cell
+  size, the cell sizes in order; `load(Calibration, run)`; and the
+  plan's rule for a threshold, `threshold_table`.
+- [errors.jl](errors.jl): the errors a comparison is judged by,
+  `Paired` (the paired Monte Carlo error alone) or `Bootstrapped` (with
+  the calibrated thresholds' uncertainty); the judge's `--bootstrap`
+  and `--covariance` pick one.
+- [rules.jl](rules.jl): the plan's rules for judging, `Rules`, and
+  which steps are judged.
 
 ## Thresholds
 
@@ -52,15 +80,16 @@ julia --project=. --threads=auto scripts/power/thresholds.jl \
     --run CALIBRATION --level 0.05 --floor 0.04 --output thresholds.csv
 ```
 
-Reads the simulations at step 0 of CALIBRATION (run B) and, for each
-cell size and procedure, takes the smallest adjusted p-value of each
-simulation: the procedure rejects some pair at threshold `t` exactly
-when it is at most `t`. The threshold is the largest of these observed
-values at which the share of simulations rejecting, the FWER, is at
-most `--level` (README section 8, "The calibration"); taking it at an
+Loads CALIBRATION (run B) as a `Calibration`: for each cell size and
+procedure, the smallest adjusted p-value of each simulation at step 0,
+since the procedure rejects some pair at threshold `t` exactly when it
+is at most `t`. The threshold is the largest of these observed values
+at which the share of simulations rejecting, the FWER, is at most
+`--level` (README section 8, "The calibration"); taking it at an
 observed value, not at a quantile, keeps tied p-values together. One
-line per cell size and procedure gives the threshold, the FWER it
-achieves with its Monte Carlo error, and a status:
+line per cell size and procedure, the cell sizes in order, gives the
+threshold, the FWER it achieves with its Monte Carlo error, and a
+status:
 
 - `calibrated`;
 - `below floor`: the achieved FWER is under `--floor`, so the
@@ -85,19 +114,17 @@ With `--alpha`, every procedure rejects at alpha; with `--thresholds`,
 each at its own threshold in each cell size, from `thresholds.jl`. One
 of the two is required.
 
-Reads every record file of RUN with its `tukey/` counterpart, one file
-per thread, evaluates every procedure in every simulation, averages the
+Loads every record file of RUN as `Simulations`, one file per thread,
+measures every procedure in every simulation, averages the
 per-simulation values with DataFrames, and writes two CSVs to OUTPUT:
 
 - `measures.csv`: one line per cell size, step, procedure and measure,
   with the number of simulations, the mean and its Monte Carlo error
   (the standard deviation over simulations over the square root of
-  their number). The measures are the FWER at step 0 (`fwer`, at least
-  one pair rejected) and, at the other steps, complete power
-  (`complete`, every pair rejected), any-pair power (`any`) and
-  per-pair power (`per_pair`, the share of pairs rejected), overall and,
-  with `distance`, over the pairs whose systems' shift multipliers
-  differ by that much.
+  their number). The measures are the FWER at step 0 (`fwer`) and, at
+  the other steps, complete power (`complete`), any-pair power (`any`)
+  and per-pair power (`per_pair`), overall and, with `distance`, over
+  the pairs whose systems' shift multipliers differ by that much.
 - `comparisons.csv`: for each of the four competitors (the t-test and
   Wilcoxon with Holm, Wilcoxon with BH, the t-test with Bonferroni), the
   randomized Tukey HSD's mean (`tukey`), the competitor's (`other`),
@@ -105,54 +132,52 @@ per-simulation values with DataFrames, and writes two CSVs to OUTPUT:
   difference, which allows for their being computed on the same
   simulations.
 
-It checks the adjusted p-values at alpha against the authors' recorded
+At alpha it checks the adjusted p-values against the authors' recorded
 decisions, for every procedure but the randomized Tukey HSD, whose
-p-values here are the library's; it exits with 1 if any differs. The
-check is made at alpha only, where the authors' decisions were made.
-The CSVs are averages over runs and name no TREC run.
+p-values here are the library's, and exits with 1 if any differs; at
+calibrated thresholds there is nothing to check, since the authors
+decided at alpha. The CSVs are averages over runs and name no TREC run.
 
 ## The thresholds' uncertainty
 
 ```bash
 julia --project=. --threads=auto scripts/power/bootstrap.jl \
-    --run RUN --calibration CALIBRATION --level 0.05 \
+    --run RUN --calibration CALIBRATION --level 0.05 --floor 0.04 \
     --resamples 200 --seed 5 --output bootstrap.csv \
     --covariance covariance.csv
 ```
 
 The plan adds the calibrated thresholds' own uncertainty to the errors
 of the comparisons at those thresholds, by a bootstrap of CALIBRATION
-(README section 8, "The calibration"). The script reads both runs once.
-For each record file of RUN at a step above 0, and for the randomized
-Tukey HSD and its four competitors, it keeps the adjusted p-values over
-all simulations and pairs, and each simulation's smallest, both sorted:
-at a threshold, any-pair power is the share of smallest values at most
-the threshold, and per-pair power the share of all values, since every
-simulation of a file has the same pairs; each is a binary search.
+(README section 8, "The calibration"). The script loads CALIBRATION as
+a `Calibration` for the randomized Tukey HSD and its four competitors.
+Each resample draws its simulations with replacement within each cell
+size, all procedures together, seeded by `--seed` and drawn cell size
+by cell size in order; a resample is itself a `Calibration`, and its
+thresholds come from `threshold_table`, the rule `thresholds.jl` uses
+(one not calibratable in a resample rejects nothing there).
 
-It then draws `--resamples` resamples of CALIBRATION's simulations
-within each cell size, with replacement, seeded by `--seed` and drawn
-cell size by cell size in sorted order; recomputes each procedure's
-threshold in each, as `thresholds.jl` does (one not calibratable in a
-resample rejects nothing there); and writes, for every comparison of
-any-pair and per-pair power, the difference at the thresholds from all
-of CALIBRATION, which must be the one in `comparisons.csv`, and the
-variance of the difference over the resamples. To `--covariance` it
-writes, for each comparison and every two of its steps (the smaller
-first), the covariance of the two steps' differences over the
-resamples: the steps of a cell size share each resample's thresholds,
-so their bootstrap errors are not independent. These are summaries of
-the resamples, which are not kept: the same seed gives them again.
-Standard error gives how often a procedure was not calibratable in a
-resample.
+For each record file of RUN above step 0, it then takes each
+procedure's mean any-pair and per-pair power, by `rejected` and
+`per_simulation` as `measures.jl` does, at the thresholds from all of
+CALIBRATION and at each resample's, and writes, for every comparison,
+the difference at the full-sample thresholds, which must be the one in
+`comparisons.csv`, and the variance of the difference over the
+resamples. To `--covariance` it writes, for each comparison and every
+two of its steps (the smaller first), the covariance of the two steps'
+differences over the resamples: the steps of a cell size share each
+resample's thresholds, so their bootstrap errors are not independent.
+These are summaries of the resamples, which are not kept: the same seed
+gives them again. Standard error gives how often a procedure was not
+calibratable in a resample.
 
 ## Verdicts
 
 ```bash
 julia --project=. scripts/power/judge.jl \
-    --measures OUTPUT/measures.csv --comparisons OUTPUT/comparisons.csv \
+    --comparisons OUTPUT/comparisons.csv \
     --margin 3 --power 0.1 --ceiling 0.95 --max-step 0.15 \
-    [--thresholds thresholds.csv] \
+    {--alpha 0.05 | --thresholds thresholds.csv} \
     [--bootstrap bootstrap.csv --covariance covariance.csv]
 ```
 
@@ -161,8 +186,7 @@ on the steps above 0 up to `--max-step`:
 
 - a comparison counts where either power exceeds `--power`, and is left
   out where both exceed `--ceiling`;
-- it is below, level or above by `--margin` Monte Carlo errors of the
-  difference;
+- it is below, level or above by `--margin` errors of the difference;
 - per measure, competitor and cell size, the verdict is overturned if
   two adjacent steps are above, holds if no two adjacent steps are level
   or above, is mixed otherwise, and is not judged if no step counted.
@@ -170,29 +194,63 @@ on the steps above 0 up to `--max-step`:
   adjacent, leave it holding; the counts of each class are given with
   it.
 
-The verdicts go to standard output as CSV. Standard error gives their
-tally, and question 1's second part: whether the randomized Tukey HSD's
-per-pair power at 5 and 10 systems exceeds `--power` by the margin at two
-adjacent steps.
+Each verdict comes with the average difference over the counted steps
+and its error, a descriptive summary that decides nothing. The verdicts
+go to standard output as CSV; standard error gives their tally.
 
-With `--thresholds`, the measures having been made at those thresholds,
-the calibration's rules apply: where the randomized Tukey HSD or the
-competitor is not calibratable in a cell size, the verdict is `not
-calibratable`; where either is below the floor, it is `below floor`,
-its counts reported but deciding nothing. Standard error then also
-gives the plan's check of the calibration: each procedure's FWER at its
-threshold in the judged run against the FWER it achieved in the
-calibration run, within the margin times both runs' errors, with each
-failure. A failure is reported and does not stop the analysis.
+`--alpha` or `--thresholds` says where the comparisons were measured.
+At calibrated thresholds the calibration's rules apply: where the
+randomized Tukey HSD or the competitor is not calibratable in a cell
+size, the verdict is `not calibratable`; where either is below the
+floor, it is `below floor`, its counts reported but deciding nothing.
 
-With `--bootstrap`, each comparison's error is, before it is
-classified, the root sum of squares of its paired error and the
-bootstrap's standard deviation. The judge stops if a judged comparison
-has no bootstrap, or if the bootstrap's difference differs from the
-comparison's by more than 1e-12, since then the two were made at
-different thresholds. `--covariance` must come with it: the average
-difference's error is then the square root of the counted steps'
-squared paired errors plus the bootstrap's variances and covariances
-over every pair of counted steps, over their number (README section
-8).
-Question 1's second part is reported too but belongs to alpha.
+Without `--bootstrap` and `--covariance`, a comparison's error is its
+paired Monte Carlo error, and the average's error the square root of
+the sum of the steps' squared errors over their number. With them (both
+or neither), each step's error is the root sum of squares of its paired
+error and the bootstrap's standard deviation, and the average's error
+adds the bootstrap's variances and covariances over every pair of
+counted steps (README section 8). The judge stops if a judged
+comparison has no bootstrap, or if the bootstrap's difference differs
+from the comparison's by more than 1e-12, since then the two were made
+at different thresholds.
+
+## The calibration's check
+
+```bash
+julia --project=. scripts/power/check-calibration.jl \
+    --measures OUTPUT/measures.csv --thresholds thresholds.csv \
+    --margin 3
+```
+
+The plan's check of the calibration: each calibrated procedure's FWER
+at its threshold in the measured run, against the FWER it achieved in
+the calibration run, within the margin times both runs' errors. The
+table goes to standard output as CSV; standard error gives the tally
+and each failure. A failure is reported and does not stop the analysis.
+
+## Question 1's second part
+
+```bash
+julia --project=. scripts/power/near-zero.jl \
+    --measures OUTPUT/measures.csv --margin 3 --power 0.1 --max-step 0.15
+```
+
+From the measures at alpha: at 5 and 10 systems, whether the randomized
+Tukey HSD's per-pair power exceeds `--power` by the margin at two
+adjacent steps, in which case the paper's "virtually no power" does not
+hold of it. The table goes to standard output as CSV, one line per cell
+size in order; standard error gives each answer.
+
+## Figures
+
+```bash
+julia --project=. scripts/power/plot.jl \
+    --measures OUTPUT/measures.csv --metric MAP --measure per_pair \
+    --max-step 0.15 --figure per_pair.png
+```
+
+Draws one measure (`any`, `per_pair` or `complete`, over all pairs) of
+one metric against the effect step, up to `--max-step`, for the
+randomized Tukey HSD and its four competitors, in the paper's grid of
+systems by topics.

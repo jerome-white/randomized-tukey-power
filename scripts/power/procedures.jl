@@ -7,7 +7,7 @@
 # it is the same procedure run at level t.
 
 # Only the names used: MultipleTesting also exports combine, which would
-# clash with DataFrames' in the scripts that include this file.
+# clash with DataFrames' in the Power module.
 using MultipleTesting:
     adjust,
     Bonferroni,

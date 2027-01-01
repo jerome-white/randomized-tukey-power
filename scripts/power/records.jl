@@ -64,3 +64,64 @@ function raw_pvalues(
 
     return Float64[source[y] for y in pairs]
 end
+
+"""One record file's simulations, read once: their cell size and step,
+the pairs' distances, each procedure's adjusted p-values (a row per
+pair, a column per simulation), and the authors' recorded decision per
+procedure and simulation (nothing where they did not compute it)."""
+struct Simulations
+    cell::Cell
+    step::Float64
+    distances::Vector{Int}
+    adjusted::Dict{String,Matrix{Float64}}
+    authors::Dict{String,Vector{Union{Int,Nothing}}}
+end
+
+"""The distance between a pair's systems, from its key "a,b"."""
+function distance(pair::AbstractString)
+    (a, b) = parse.(Float64, split(pair, ','))
+
+    return round(Int, abs(b - a))
+end
+
+"""One record file of a run as Simulations, for the procedures `tests`
+(all twelve unless given). The pairs keep the opening record's order in
+every simulation."""
+function load(
+    ::Type{Simulations},
+    run::AbstractString,
+    file::AbstractString,
+    tests = [x.name for x in procedures()],
+)
+    chosen = filter(x -> x.name in tests, procedures())
+    collected = Dict(x.name => Vector{Float64}[] for x in chosen)
+    authors = Dict(x.name => Union{Int,Nothing}[] for x in chosen)
+    opening = nothing
+    each_simulation(run, file) do record, library
+        if isnothing(opening)
+            opening = (
+                cell = Cell(record),
+                step = record["step"],
+                pairs = collect(keys(record["pvalues"]["ttest"])),
+            )
+        end
+        for p in chosen
+            raw = raw_pvalues(p, record, library, opening.pairs)
+            push!(collected[p.name], adjusted(p, raw))
+            push!(authors[p.name], record["authors"][p.name])
+        end
+    end
+
+    matrices = Dict{String,Matrix{Float64}}()
+    for (name, values) in collected
+        matrices[name] = reduce(hcat, values)
+    end
+
+    return Simulations(
+        opening.cell,
+        opening.step,
+        distance.(opening.pairs),
+        matrices,
+        authors,
+    )
+end
