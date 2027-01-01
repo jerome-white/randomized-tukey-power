@@ -1,6 +1,6 @@
 {
-  "start": "2026-12-30T15:02:16Z",
-  "commit": "33072fe69c7a6ff46ce0e50df14bf1511ec9316a-dirty",
+  "start": "2027-01-01T10:22:56Z",
+  "commit": "d63ed33e06b6dd742439cafc7d9c943dc9fee467",
   "julia": "julia version 1.13.2",
   "threads": 10,
   "run": "results/reduced/20261229-005225",
@@ -11,7 +11,9 @@
     "margin": 3,
     "power": 0.1,
     "ceiling": 0.95,
-    "max_step": 0.15
+    "max_step": 0.15,
+    "resamples": 200,
+    "seed": 5
   },
-  "end": "2026-12-30T15:03:06Z"
+  "end": "2027-01-01T10:24:11Z"
 }
