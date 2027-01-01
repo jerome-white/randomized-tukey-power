@@ -49,3 +49,45 @@ function calibrated(smallest::AbstractVector{<:Real}, level::Real)
 
     return threshold
 end
+
+"""A procedure's smallest adjusted p-value in each of a file's
+simulations: it rejects some pair at a threshold exactly when this is at
+most the threshold."""
+function smallest(s::Simulations, test::AbstractString)
+    return vec(minimum(s.adjusted[test]; dims = 1))
+end
+
+"""The calibration run: per cell size, each procedure's smallest
+adjusted p-value in each simulation at step 0 (a row per simulation, a
+column per procedure); and the cell sizes in sorted order, so that
+resamples draw from them in the same order on every machine."""
+struct Calibration
+    tables::Dict{Cell,DataFrame}
+    cells::Vector{Cell}
+end
+
+"""A run's simulations at step 0 as a Calibration, for the procedures
+`tests` (all twelve unless given)."""
+function load(
+    ::Type{Calibration},
+    run::AbstractString,
+    tests = [x.name for x in procedures()],
+)
+    files = record_files(run)
+    loaded = Vector{Simulations}(undef, length(files))
+    Threads.@threads for i in eachindex(files)
+        loaded[i] = load(Simulations, run, files[i], tests)
+    end
+
+    parts = Dict{Cell,Vector{DataFrame}}()
+    for s in filter(x -> x.step == 0, loaded)
+        table = DataFrame([x => smallest(s, x) for x in tests])
+        push!(get!(parts, s.cell, DataFrame[]), table)
+    end
+    tables = Dict(cell => reduce(vcat, x) for (cell, x) in parts)
+    # Sorted, so that the resamples draw from the cell sizes in the same
+    # order on every machine.
+    cells = sort(collect(keys(tables)))
+
+    return Calibration(tables, cells)
+end
