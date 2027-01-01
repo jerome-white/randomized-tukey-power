@@ -14,6 +14,7 @@ include("records.jl")
 include("limits.jl")
 include("rejections.jl")
 include("calibration.jl")
+include("errors.jl")
 
 export Procedure
 export procedures
@@ -30,11 +31,16 @@ export Alpha
 export Calibrated
 export thresholds
 export limit
+export status
 export read_table
 export rejected
 export per_simulation
 export calibrated
 export Calibration
 export threshold_table
+export Errors
+export Paired
+export Bootstrapped
+export errors
 
 end

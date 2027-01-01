@@ -111,7 +111,7 @@ jq --null-input \
 # thresholds calibrated on the other run.
 if [ -z ${_calibration:-} ]; then
     _measure_at="--alpha $_alpha"
-    _judge_at=
+    _judge_at=$_measure_at
 else
     julia $ROOT/scripts/power/thresholds.jl \
         --run $_calibration \

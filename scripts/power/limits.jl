@@ -47,5 +47,11 @@ function limit(t::Calibrated, cell::Cell, test::AbstractString)
     return t.limits[(cell, test)]
 end
 
+"""A procedure's status in a cell size at its calibrated threshold:
+calibrated, below floor or not calibratable."""
+function status(t::Calibrated, cell::Cell, test::AbstractString)
+    return t.statuses[(cell, test)]
+end
+
 """A CSV file as a data frame."""
 read_table(path::AbstractString) = DataFrame(CSV.File(path))
