@@ -15,11 +15,6 @@ using .Power
 function parse_cli(args)
     s = ArgParseSettings(description = "Judge the comparisons.")
     @add_arg_table! s begin
-        "--measures"
-        help = "measures.csv written by measures.jl"
-        required = true
-        arg_type = String
-
         "--comparisons"
         help = "comparisons.csv written by measures.jl"
         required = true
@@ -68,19 +63,6 @@ function parse_cli(args)
     return parse_args(args, s)
 end
 
-"""The plan's rules (README section 8): the Monte Carlo errors a
-difference must exceed, the power floor and ceiling, and the largest
-step judged."""
-struct Rules
-    margin::Float64
-    power::Float64
-    ceiling::Float64
-    max_step::Float64
-end
-
-"""Whether a step is judged: above 0 and at most the largest step."""
-judged_step(step::Real, rules::Rules) = 0 < step <= rules.max_step + 1e-9
-
 """below, above or level by the margin; left out below the power floor
 or above the ceiling."""
 function classify(row::NamedTuple, rules::Rules)
@@ -98,17 +80,6 @@ function classify(row::NamedTuple, rules::Rules)
     end
 
     return "level"
-end
-
-"""Whether some two adjacent steps both satisfy f."""
-function adjacent(f, classes::AbstractVector)
-    for i in 1:(length(classes) - 1)
-        if f(classes[i]) && f(classes[i + 1])
-            return true
-        end
-    end
-
-    return false
 end
 
 """The steps of one comparison that count: below, level or above."""
@@ -254,30 +225,6 @@ function judge_comparisons(
     return verdicts
 end
 
-"""Question 1's second part: at 5 and 10 systems, whether the randomized
-Tukey HSD's per-pair power is above the power floor by more than the
-margin at two adjacent steps."""
-function near_zero(measures::DataFrame, rules::Rules)
-    tukey = filter(
-        x -> x.test == "Tukey" &&
-             x.measure == "per_pair" &&
-             ismissing(x.distance) &&
-             x.systems in (5, 10) &&
-             judged_step(x.step, rules),
-        measures,
-    )
-    # Needed: adjacent steps are compared, so they must be in order.
-    sort!(tukey, :step)
-
-    return combine(groupby(tukey, cell_columns())) do x
-        above = map(eachrow(x)) do y
-            y.mean - rules.power > rules.margin * y.mc_error
-        end
-        holds = !adjacent(identity, above)
-        (largest = maximum(x.mean), steps_above = count(above), holds = holds)
-    end
-end
-
 """A verdict under the calibration's rules (README section 8, "The
 calibration"), given the statuses of the randomized Tukey HSD and the
 competitor: "not calibratable" if either is, "below floor" if either
@@ -317,76 +264,10 @@ function calibrate(verdicts::DataFrame, t::Calibrated)
     )
 end
 
-"""No calibration to check, at alpha."""
-check_calibration(measures::DataFrame, t::Alpha, rules::Rules) = nothing
-
-"""The calibration's check: each procedure's FWER at its threshold in
-this run, against the FWER it achieved in the run it was calibrated on,
-within the margin times both runs' errors."""
-function check_calibration(measures::DataFrame, t::Calibrated, rules::Rules)
-    here = filter(x -> x.measure == "fwer", measures)
-
-    checked = innerjoin(
-        select(here, cell_columns()..., :test, :mean, :mc_error),
-        dropmissing(t.table, :threshold),
-        on = [cell_columns()..., :test],
-        renamecols = "_here" => "_there",
-    )
-    checked = transform(
-        checked,
-        [:mean_here, :fwer_there] => ((x, y) -> x .- y) => :difference,
-        [:mc_error_here, :mc_error_there] =>
-            ByRow((x, y) -> rules.margin * norm((x, y))) => :bound,
-    )
-    checked = transform(
-        checked,
-        [:difference, :bound] => ByRow((x, y) -> abs(x) <= y) => :passes,
-    )
-
-    return checked
-end
-
 """The tally of the verdicts."""
 function report_verdicts(verdicts::DataFrame)
     for row in eachrow(combine(groupby(verdicts, :verdict), nrow => :n))
         @info "verdict $(row.verdict): $(row.n)"
-    end
-
-    return nothing
-end
-
-"""Question 1's second part, by cell size."""
-function report_near_zero(zero::DataFrame)
-    for row in eachrow(zero)
-        @info(
-            "per-pair power near zero",
-            row.systems,
-            row.topics,
-            row.largest,
-            row.holds,
-        )
-    end
-
-    return nothing
-end
-
-"""Nothing to report without a calibration."""
-report_calibration(checked::Nothing) = nothing
-
-"""The calibration check's tally and each failure."""
-function report_calibration(checked::DataFrame)
-    n = count(checked.passes)
-    @info "calibration check: $n of $(nrow(checked)) pass"
-    for row in eachrow(filter(x -> !x.passes, checked))
-        @info(
-            "calibration check fails",
-            row.systems,
-            row.topics,
-            row.test,
-            row.mean_here,
-            row.fwer_there,
-            row.bound,
-        )
     end
 
     return nothing
@@ -399,7 +280,6 @@ function main(parsed::AbstractDict)
         parsed["ceiling"],
         parsed["max-step"],
     )
-    measures = read_table(parsed["measures"])
     comparisons = read_table(parsed["comparisons"])
     t = thresholds(parsed["alpha"], parsed["thresholds"])
     e = errors(parsed["bootstrap"], parsed["covariance"])
@@ -410,8 +290,6 @@ function main(parsed::AbstractDict)
 
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
         report_verdicts(verdicts)
-        report_near_zero(near_zero(measures, rules))
-        report_calibration(check_calibration(measures, t, rules))
     end
 
     return nothing

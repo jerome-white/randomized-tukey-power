@@ -15,6 +15,7 @@ include("limits.jl")
 include("rejections.jl")
 include("calibration.jl")
 include("errors.jl")
+include("rules.jl")
 
 export Procedure
 export procedures
@@ -42,5 +43,8 @@ export Errors
 export Paired
 export Bootstrapped
 export errors
+export Rules
+export judged_step
+export adjacent
 
 end
