@@ -72,33 +72,56 @@ function threshold_row(smallest::AbstractVector, level::Real, floor::Real)
     )
 end
 
-function main(parsed::AbstractDict)
-    run = parsed["run"]
-    files = record_files(run)
-    parts = Vector{DataFrame}(undef, length(files))
-    Threads.@threads for i in eachindex(files)
-        parts[i] = smallest_file(run, files[i])
+"""Each procedure's threshold in each cell size of the calibration run,
+a line each, the cell sizes in order."""
+function threshold_table(calibration::Calibration, level::Real, floor::Real)
+    rows = NamedTuple[]
+    for cell in calibration.cells
+        table = calibration.tables[cell]
+        for test in names(table)
+            push!(
+                rows,
+                (
+                    columns(cell)...,
+                    test = test,
+                    threshold_row(table[!, test], level, floor)...,
+                ),
+            )
+        end
     end
-    smallest = reduce(vcat, parts)
 
-    thresholds = combine(
-        groupby(smallest, [:systems, :topics, :test]),
-        :smallest =>
-            (x -> threshold_row(x, parsed["level"], parsed["floor"])) =>
-                AsTable,
-    )
+    return DataFrame(rows)
+end
+
+"""The tally of the statuses, and each procedure not calibrated."""
+function report(calibration::Calibration, thresholds::DataFrame)
+    tables = values(calibration.tables)
+    n = sum(x -> nrow(x) * ncol(x), tables)
+    @info "$(length(tables)) cell sizes; $n values at step 0"
+    for row in eachrow(combine(groupby(thresholds, :status), nrow => :n))
+        @info "$(row.status): $(row.n)"
+    end
+    for row in eachrow(filter(x -> x.status != "calibrated", thresholds))
+        @info(
+            row.status,
+            row.metric,
+            row.systems,
+            row.topics,
+            row.test,
+            row.fwer,
+        )
+    end
+
+    return nothing
+end
+
+function main(parsed::AbstractDict)
+    calibration = load(Calibration, parsed["run"])
+    thresholds = threshold_table(calibration, parsed["level"], parsed["floor"])
     CSV.write(parsed["output"], thresholds)
 
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
-        @info "$(length(files)) files; $(nrow(smallest)) values at step 0"
-        for row in eachrow(combine(groupby(thresholds, :status), nrow => :n))
-            @info "$(row.status): $(row.n)"
-        end
-        for row in eachrow(thresholds)
-            if row.status != "calibrated"
-                @info(row.status, row.systems, row.topics, row.test, row.fwer)
-            end
-        end
+        report(calibration, thresholds)
     end
 
     return nothing
