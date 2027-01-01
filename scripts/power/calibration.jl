@@ -1,5 +1,5 @@
 # Calibrating a threshold on a run's simulations at step 0, for
-# thresholds.jl and bootstrap.jl. Needs procedures.jl and records.jl.
+# thresholds.jl and bootstrap.jl, in the Power module.
 # See README.md.
 
 using DataFrames

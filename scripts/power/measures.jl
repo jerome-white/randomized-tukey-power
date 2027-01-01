@@ -8,8 +8,8 @@ using DataFrames
 using Logging
 using Statistics
 
-include("procedures.jl")
-include("records.jl")
+include("Power.jl")
+using .Power
 
 function parse_cli(args)
     s = ArgParseSettings(
