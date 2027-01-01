@@ -1,10 +1,10 @@
 {
-  "start": "2027-01-01T10:22:56Z",
-  "commit": "d63ed33e06b6dd742439cafc7d9c943dc9fee467",
+  "start": "2027-01-01T11:14:17Z",
+  "commit": "e828104cfe3a51fd8ad1732806f6250183e2d3f8",
   "julia": "julia version 1.13.2",
   "threads": 10,
-  "run": "results/reduced/20261229-005225",
-  "calibration": "results/reduced/20261229-050235",
+  "run": "/Users/jerome/Documents/git/randomized-tukey-power/results/reduced/20261229-005225",
+  "calibration": "/Users/jerome/Documents/git/randomized-tukey-power/results/reduced/20261229-050235",
   "plan": {
     "alpha": 0.05,
     "floor": 0.04,
@@ -15,5 +15,5 @@
     "resamples": 200,
     "seed": 5
   },
-  "end": "2027-01-01T10:24:11Z"
+  "end": "2027-01-01T11:15:27Z"
 }

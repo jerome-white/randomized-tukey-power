@@ -1,83 +1,60 @@
-[ Info: 9 files; 1783296 values at step 0
+[ Info: 9 cell sizes; 1783296 values at step 0
 [ Info: calibrated: 101
 [ Info: below floor: 4
 [ Info: not calibratable: 3
 ┌ Info: below floor
+│   row.metric = "MAP"
+│   row.systems = 5
+│   row.topics = 10
+│   row.test = "UnadjustedWilcoxon"
+└   row.fwer = 0.03954699612403101
+┌ Info: below floor
+│   row.metric = "MAP"
+│   row.systems = 5
+│   row.topics = 10
+│   row.test = "BonferroniWilcoxon"
+└   row.fwer = 0.03954699612403101
+┌ Info: below floor
+│   row.metric = "MAP"
+│   row.systems = 5
+│   row.topics = 10
+│   row.test = "HolmWilcoxon"
+└   row.fwer = 0.03954699612403101
+┌ Info: below floor
+│   row.metric = "MAP"
 │   row.systems = 10
 │   row.topics = 10
 │   row.test = "BYTTest"
 └   row.fwer = 0.03639777131782946
 ┌ Info: not calibratable
+│   row.metric = "MAP"
 │   row.systems = 10
 │   row.topics = 10
 │   row.test = "UnadjustedWilcoxon"
 └   row.fwer = missing
 ┌ Info: not calibratable
+│   row.metric = "MAP"
 │   row.systems = 10
 │   row.topics = 10
 │   row.test = "BonferroniWilcoxon"
 └   row.fwer = missing
 ┌ Info: not calibratable
+│   row.metric = "MAP"
 │   row.systems = 10
 │   row.topics = 10
 │   row.test = "HolmWilcoxon"
 └   row.fwer = missing
-┌ Info: below floor
-│   row.systems = 5
-│   row.topics = 10
-│   row.test = "UnadjustedWilcoxon"
-└   row.fwer = 0.03954699612403101
-┌ Info: below floor
-│   row.systems = 5
-│   row.topics = 10
-│   row.test = "BonferroniWilcoxon"
-└   row.fwer = 0.03954699612403101
-┌ Info: below floor
-│   row.systems = 5
-│   row.topics = 10
-│   row.test = "HolmWilcoxon"
-└   row.fwer = 0.03954699612403101
 [ Info: 279 files at the calibrated thresholds; the authors' decisions are checked at alpha only
 ┌ Info: bootstrap
 │   cells = 9
-│   files = 270
+│   steps = 2160
 └   resamples = 200
 ┌ Info: not calibratable in 200 resamples
-│   cell = (10, 10)
+│   cell = Cell("MAP", 10, 10)
 └   test = "HolmWilcoxon"
 [ Info: verdict overturned: 6
 [ Info: verdict holds: 50
 [ Info: verdict not calibratable: 2
 [ Info: verdict mixed: 12
 [ Info: verdict below floor: 2
-┌ Info: per-pair power near zero
-│   row.systems = 5
-│   row.topics = 10
-│   row.largest = 0.29418604651162594
-└   row.holds = false
-┌ Info: per-pair power near zero
-│   row.systems = 5
-│   row.topics = 30
-│   row.largest = 0.5517926356589196
-└   row.holds = false
-┌ Info: per-pair power near zero
-│   row.systems = 5
-│   row.topics = 50
-│   row.largest = 0.6482558139534967
-└   row.holds = false
-┌ Info: per-pair power near zero
-│   row.systems = 10
-│   row.topics = 10
-│   row.largest = 0.2791343669250675
-└   row.holds = false
-┌ Info: per-pair power near zero
-│   row.systems = 10
-│   row.topics = 30
-│   row.largest = 0.5157192075796686
-└   row.holds = false
-┌ Info: per-pair power near zero
-│   row.systems = 10
-│   row.topics = 50
-│   row.largest = 0.6168604651162742
-└   row.holds = false
 [ Info: calibration check: 105 of 105 pass
