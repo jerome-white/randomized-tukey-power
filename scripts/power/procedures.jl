@@ -56,3 +56,12 @@ function adjusted(procedure::Procedure, p::Vector{Float64})
         adjust(p, procedure.correction)
     end
 end
+
+"""The competitors the randomized Tukey HSD is judged against (README
+section 8, "Power at equal achieved error and per pair")."""
+competitors() = (
+    "HolmTTest",
+    "HolmWilcoxon",
+    "BHWilcoxon",
+    "BonferroniTTest",
+)

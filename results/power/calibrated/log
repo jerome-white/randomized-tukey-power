@@ -38,10 +38,17 @@
 │   row.test = "HolmWilcoxon"
 └   row.fwer = 0.03954699612403101
 [ Info: 279 files at the calibrated thresholds; the authors' decisions are checked at alpha only
+┌ Info: bootstrap
+│   cells = 9
+│   files = 270
+└   resamples = 200
+┌ Info: not calibratable in 200 resamples
+│   cell = (10, 10)
+└   test = "HolmWilcoxon"
 [ Info: verdict overturned: 6
-[ Info: verdict holds: 51
+[ Info: verdict holds: 50
 [ Info: verdict not calibratable: 2
-[ Info: verdict mixed: 11
+[ Info: verdict mixed: 12
 [ Info: verdict below floor: 2
 ┌ Info: per-pair power near zero
 │   row.systems = 5
