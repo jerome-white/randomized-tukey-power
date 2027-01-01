@@ -16,6 +16,11 @@ function parse_cli(args)
         required = true
         arg_type = String
 
+        "--metric"
+        help = "The metric whose cells to draw, as the records name it"
+        required = true
+        arg_type = String
+
         "--measure"
         help = "The measure to draw: any, per_pair or complete"
         required = true
@@ -81,10 +86,16 @@ function grid_axes(figure::Figure, systems::Vector, topics::Vector, ylabel)
     return axes
 end
 
-function draw(measures::DataFrame, measure::AbstractString, max_step::Real)
+function draw(
+    measures::DataFrame,
+    metric::AbstractString,
+    measure::AbstractString,
+    max_step::Real,
+)
     tests = first.(styles())
     drawn = filter(
-        x -> x.measure == measure &&
+        x -> x.metric == metric &&
+             x.measure == measure &&
              ismissing(x.distance) &&
              x.test in tests &&
              0 < x.step <= max_step + 1e-9,
@@ -124,7 +135,12 @@ end
 
 function main(parsed::AbstractDict)
     measures = DataFrame(CSV.File(parsed["measures"]))
-    figure = draw(measures, parsed["measure"], parsed["max-step"])
+    figure = draw(
+        measures,
+        parsed["metric"],
+        parsed["measure"],
+        parsed["max-step"],
+    )
     save(parsed["figure"], figure)
 
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
