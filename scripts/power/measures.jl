@@ -41,145 +41,95 @@ function parse_cli(args)
     return parse_args(args, s)
 end
 
-"""A cell size and effect step: what one record file holds."""
-struct Cell
-    systems::Int
-    topics::Int
-    step::Float64
-end
-
-"""What one record file gave: its cell; one row per simulation,
-procedure, measure and distance, with the measure's value in that
-simulation; and how many of the authors' recorded decisions the adjusted
-p-values did not reproduce."""
+"""What one record file gave: its cell size and step; one row per
+simulation, procedure, measure and distance, with the measure's value in
+that simulation; and how many of the authors' recorded decisions the
+adjusted p-values did not reproduce, or nothing where they were not
+checked."""
 struct FileMeasures
     cell::Cell
+    step::Float64
     values::DataFrame
-    unreproduced::Int
+    unreproduced::Union{Int,Nothing}
 end
 
-"""The distance between a pair's systems, from its key "a,b"."""
-function distance(pair::AbstractString)
-    (a, b) = parse.(Float64, split(pair, ','))
-
-    return round(Int, abs(b - a))
-end
-
-"""One procedure's measures in one simulation, as (measure, distance,
-value), distance 0 for a measure over all pairs: the FWER at step 0;
-complete, any-pair and per-pair power, and per-pair power by distance,
-at the other steps."""
-function measured(rejected::BitVector, distances::Vector{Int}, step::Real)
+"""The measures at a step over all pairs: the FWER at step 0, where
+every null hypothesis is true; complete, any-pair and per-pair power
+above it."""
+function measures_at(step::Real)
     if step == 0
-        return [("fwer", 0, Float64(any(rejected)))]
-    end
-    values = [
-        ("complete", 0, Float64(all(rejected))),
-        ("any", 0, Float64(any(rejected))),
-        ("per_pair", 0, mean(rejected)),
-    ]
-    for d in unique(distances)
-        push!(values, ("per_pair", d, mean(rejected[distances .== d])))
+        return ("fwer",)
     end
 
-    return values
+    return ("complete", "any", "per_pair")
 end
 
-"""Each procedure's threshold in a cell size: alpha for every one."""
-function limits(alpha::Real, systems::Integer, topics::Integer)
-    return Dict(p.name => Float64(alpha) for p in procedures())
-end
-
-"""Each procedure's threshold in a cell size: its calibrated one, from
-thresholds.jl. A procedure that is not calibratable there rejects
-nothing."""
-function limits(thresholds::DataFrame, systems::Integer, topics::Integer)
-    rows = filter(x -> x.systems == systems && x.topics == topics, thresholds)
-    limit = Dict{String,Float64}()
-    for row in eachrow(rows)
-        limit[row.test] = coalesce(row.threshold, -Inf)
-    end
-
-    return limit
-end
-
-"""Whether a procedure's rejections give the authors' decision
-(`computeMetric`): at step 0 whether any pair was rejected, at other
-steps whether all were."""
-function reproduces(rejected::BitVector, step::Real, theirs::Integer)
-    decision = step == 0 ? any(rejected) : all(rejected)
-
-    return Int(decision) == theirs
-end
-
-"""The measures of every procedure in one simulation, appended to
-`rows`. Returns how many of the authors' recorded decisions are not
-reproduced, which is checked where the decision was made from the same
-p-values and at the same threshold: not for the randomized Tukey HSD,
-whose p-values here are the library's, and only if `check`."""
-function evaluate!(
-    rows::Vector,
-    record::AbstractDict,
-    library::AbstractDict,
-    limit::AbstractDict,
-    check::Bool,
+"""One procedure's measures in a file's simulations, a row per
+simulation and measure: over all pairs (distance 0) and, for per-pair
+power, over the pairs at each distance."""
+function procedure_values(
+    s::Simulations,
+    test::AbstractString,
+    t::Thresholds,
 )
-    step = record["step"]
-    pairs = collect(keys(record["pvalues"]["ttest"]))
-    distances = distance.(pairs)
-    unreproduced = 0
-    for p in procedures()
-        raw = raw_pvalues(p, record, library, pairs)
-        rejected = adjusted(p, raw) .<= limit[p.name]
-        for (measure, d, value) in measured(rejected, distances, step)
-            push!(
-                rows,
-                (
-                    simulation = (record["run"], record["simulation"]),
-                    test = p.name,
-                    measure = measure,
-                    distance = d,
-                    value = value,
-                ),
+    r = rejected(s, test, t)
+    n = size(r, 2)
+    parts = DataFrame[]
+    for measure in measures_at(s.step)
+        value = per_simulation(r, measure)
+        part = DataFrame(
+            simulation = 1:n,
+            measure = measure,
+            distance = 0,
+            value = value,
+        )
+        push!(parts, part)
+    end
+    if s.step > 0
+        for d in unique(s.distances)
+            value = per_simulation(r[s.distances .== d, :], "per_pair")
+            part = DataFrame(
+                simulation = 1:n,
+                measure = "per_pair",
+                distance = d,
+                value = value,
             )
+            push!(parts, part)
         end
+    end
 
-        theirs = record["authors"][p.name]
-        if check && p.base != "tukey" && !isnothing(theirs)
-            if !reproduces(rejected, step, theirs)
-                unreproduced += 1
+    return insertcols(reduce(vcat, parts), 2, :test => test)
+end
+
+"""How many of the authors' recorded decisions (`computeMetric`: at step
+0 whether any pair was rejected, at other steps whether all were) the
+adjusted p-values do not reproduce at alpha. Checked where the decision
+was made from the same p-values: not for the randomized Tukey HSD, whose
+p-values here are the library's."""
+function unreproduced(s::Simulations, t::Alpha)
+    decision = s.step == 0 ? "fwer" : "complete"
+    n = 0
+    for p in filter(x -> x.base != "tukey", procedures())
+        ours = per_simulation(rejected(s, p.name, t), decision)
+        for (x, y) in zip(ours, s.authors[p.name])
+            if !isnothing(y) && Int(x) != y
+                n += 1
             end
         end
     end
 
-    return unreproduced
+    return n
 end
 
-"""Every procedure's measures in every simulation of one record file, at
-alpha or at the calibrated thresholds; the authors' decisions are
-checked at alpha."""
-function measure_file(
-    run::AbstractString,
-    file::AbstractString,
-    source::Union{Real,DataFrame},
-)
-    rows = NamedTuple[]
-    unreproduced = 0
-    cell = nothing
-    limit = nothing
-    each_simulation(run, file) do record, library
-        if isnothing(cell)
-            cell = Cell(
-                length(record["scores"]),
-                length(record["topics"]),
-                record["step"],
-            )
-            limit = limits(source, cell.systems, cell.topics)
-        end
-        unreproduced += evaluate!(rows, record, library, limit, source isa Real)
-    end
+"""Not checked at calibrated thresholds: the authors decided at alpha."""
+unreproduced(s::Simulations, t::Calibrated) = nothing
 
-    return FileMeasures(cell, DataFrame(rows), unreproduced)
+"""Every procedure's measures in every simulation of one record file."""
+function measure(s::Simulations, t::Thresholds)
+    parts = map(x -> procedure_values(s, x.name, t), procedures())
+    values = reduce(vcat, parts)
+
+    return FileMeasures(s.cell, s.step, values, unreproduced(s, t))
 end
 
 """The Monte Carlo error of a mean: the standard deviation over
@@ -187,7 +137,7 @@ simulations divided by the square root of their number."""
 mc_error(x::AbstractVector) = std(x) / sqrt(length(x))
 
 """Cell columns before the others, and distance 0 written as missing."""
-function with_cell(table::DataFrame, cell::Cell)
+function with_cell(table::DataFrame, result::FileMeasures)
     table = transform(
         table,
         :distance => ByRow(x -> x == 0 ? missing : x) => :distance,
@@ -196,9 +146,8 @@ function with_cell(table::DataFrame, cell::Cell)
     return insertcols(
         table,
         1,
-        :systems => cell.systems,
-        :topics => cell.topics,
-        :step => cell.step,
+        pairs(columns(result.cell))...,
+        :step => result.step,
     )
 end
 
@@ -211,7 +160,7 @@ function measures_table(results::Vector{FileMeasures})
             :value => mean => :mean,
             :value => mc_error => :mc_error,
         )
-        with_cell(averaged, result.cell)
+        with_cell(averaged, result)
     end
     return reduce(vcat, tables)
 end
@@ -241,41 +190,50 @@ function comparisons_table(results::Vector{FileMeasures})
             )
             insertcols(averaged, 1, :competitor => competitor)
         end
-        with_cell(reduce(vcat, parts), result.cell)
+        with_cell(reduce(vcat, parts), result)
     end
     return reduce(vcat, tables)
 end
 
+"""The report on the authors' decisions at alpha, and whether any was
+not reproduced."""
+function check(results::Vector{FileMeasures}, t::Alpha)
+    n = sum(x -> x.unreproduced, results)
+    message =
+        "$(length(results)) files; $n of the authors' decisions not " *
+        "reproduced at alpha $(t.level)"
+
+    return (message, n > 0)
+end
+
+"""The report at calibrated thresholds, where nothing is checked."""
+function check(results::Vector{FileMeasures}, t::Calibrated)
+    message =
+        "$(length(results)) files at the calibrated thresholds; the " *
+        "authors' decisions are checked at alpha only"
+
+    return (message, false)
+end
+
 function main(parsed::AbstractDict)
     (run, output) = (parsed["run"], parsed["output"])
-    source = if isnothing(parsed["thresholds"])
-        parsed["alpha"]
-    else
-        DataFrame(CSV.File(parsed["thresholds"]))
-    end
+    t = thresholds(parsed["alpha"], parsed["thresholds"])
 
     files = record_files(run)
     results = Vector{FileMeasures}(undef, length(files))
     Threads.@threads for i in eachindex(files)
-        results[i] = measure_file(run, files[i], source)
+        results[i] = measure(load(Simulations, run, files[i]), t)
     end
 
     mkpath(output)
     CSV.write(joinpath(output, "measures.csv"), measures_table(results))
     CSV.write(joinpath(output, "comparisons.csv"), comparisons_table(results))
 
-    unreproduced = sum(x -> x.unreproduced, results)
-    msg = if source isa Real
-        "$(length(files)) files; $unreproduced of the authors' " *
-        "decisions not reproduced at alpha $source"
-    else
-        "$(length(files)) files at the calibrated thresholds; the " *
-        "authors' decisions are checked at alpha only"
-    end
+    (message, failed) = check(results, t)
     with_logger(ConsoleLogger(stderr, Logging.Info)) do
-        @info msg
+        @info message
     end
-    if unreproduced > 0
+    if failed
         exit(1)
     end
 
