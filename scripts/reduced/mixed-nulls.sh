@@ -22,13 +22,6 @@ folders() {
          -name '[0-9]*-[0-9]*'
 }
 
-mkopts() {
-    local a
-    for a in ${@:2}; do
-        printf '%s %s ' $1 $a
-    done
-}
-
 #
 # The plan's values, the same for every run.
 #
@@ -130,17 +123,17 @@ for e in ${_experiment[@]}; do
     esac
 
     before=`folders`
-    shifts=( `mkopts -S ${_shifts[@]}` )
-    # run.sh takes its numbers of systems as one comma-separated list.
-    systems=$(IFS=,; echo "${_systems[*]}")
-    $ROOT/scripts/reduced/run.sh ${shifts[@]} \
-        -y $systems \
+    shifts=`sed -e's/ / -S /g' <<< ${_shifts[@]}`
+    systems=`sed -e's/ /,/g' <<< ${_systems[@]}`
+    $ROOT/scripts/reduced/run.sh \
         -r $_runs \
         -q $_qrels \
         -n $_simulations \
         -e $_es_step \
         -b $_es_bound \
         -s $_seed \
+        -y $systems \
+        -S $shifts \
         -R \
         -T
     fld=`folders | grep --invert-match --line-regexp --fixed-strings "$before"`
