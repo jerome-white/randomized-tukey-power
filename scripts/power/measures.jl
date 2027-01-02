@@ -65,8 +65,9 @@ function measures_at(step::Real)
 end
 
 """One procedure's measures in a file's simulations, a row per
-simulation and measure: over all pairs (distance 0) and, for per-pair
-power, over the pairs at each distance."""
+simulation and measure: over all pairs (distance missing) and, for
+per-pair power, over the pairs at each distance, 0 being two equal
+systems."""
 function procedure_values(
     s::Simulations,
     test::AbstractString,
@@ -80,7 +81,7 @@ function procedure_values(
         part = DataFrame(
             simulation = 1:n,
             measure = measure,
-            distance = 0,
+            distance = missing,
             value = value,
         )
         push!(parts, part)
@@ -136,13 +137,8 @@ end
 simulations divided by the square root of their number."""
 mc_error(x::AbstractVector) = std(x) / sqrt(length(x))
 
-"""Cell columns before the others, and distance 0 written as missing."""
+"""Cell columns before the others."""
 function with_cell(table::DataFrame, result::FileMeasures)
-    table = transform(
-        table,
-        :distance => ByRow(x -> x == 0 ? missing : x) => :distance,
-    )
-
     return insertcols(
         table,
         1,

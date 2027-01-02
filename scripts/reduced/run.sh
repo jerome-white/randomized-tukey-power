@@ -21,7 +21,7 @@ _es_step=0.005
 _es_bound=0.255
 _record_digits=8
 
-while getopts 'r:q:n:m:y:t:e:b:s:RTh' option; do
+while getopts 'r:q:n:m:y:t:e:b:s:S:RTh' option; do
     case $option in
         r) _runs=$OPTARG ;;
         q) _qrels=`realpath $OPTARG` ;;
@@ -32,12 +32,13 @@ while getopts 'r:q:n:m:y:t:e:b:s:RTh' option; do
         e) _es_step=$OPTARG ;;
         b) _es_bound=$OPTARG ;;
         s) _seed=$OPTARG ;;
+        S) _shifts="${_shifts:-}${_shifts:+;}$OPTARG" ;;
         R) _records=true ;;
         T) _skip_tukey=true ;;
         h)
             cat <<EOF
 Usage: $0 -r RUNS -q QRELS [-n S] [-m METRICS] [-y SYSTEMS] [-t TOPICS]
-          [-e STEP] [-b BOUND] [-s SEED] [-R] [-T]
+          [-e STEP] [-b BOUND] [-s SEED] [-S SHIFTS ...] [-R] [-T]
  -r Directory of the gzipped run files
  -q Qrels file
  -n Simulations per run (default: $_simulations)
@@ -47,6 +48,9 @@ Usage: $0 -r RUNS -q QRELS [-n S] [-m METRICS] [-y SYSTEMS] [-t TOPICS]
  -e Effect step (default: $_es_step)
  -b Effect bound: steps run while at most this (default: $_es_bound)
  -s Base seed of the simulations (default: unseeded)
+ -S Shift multipliers, comma-separated, for the number of systems that
+    is their length, for example -S 0,0,1; one -S per number of systems
+    (default: the authors' equal spacing; see README.md)
  -R Write a record of every simulation (see README.md)
  -T Skip the authors' randomized Tukey HSD (see README.md)
 EOF
@@ -91,6 +95,7 @@ jq --null-input \
    --arg es_bound $_es_bound \
    --arg cpus $cpus \
    --arg seed "${_seed:-}" \
+   --arg shifts "${_shifts:-}" \
    --arg records ${_records:-false} \
    --arg skip_tukey ${_skip_tukey:-false} \
    --arg record_digits $_record_digits \
@@ -107,7 +112,10 @@ jq --null-input \
         systems: ($systems | split(",") | map(tonumber)),
         topics: ($topics | split(",") | map(tonumber)),
         es_step: ($es_step | tonumber),
-        es_bound: ($es_bound | tonumber)
+        es_bound: ($es_bound | tonumber),
+        shifts: ($shifts
+                 | if . == "" then []
+                   else split(";") | map(split(",") | map(tonumber)) end)
       },
       cpus: ($cpus | tonumber),
       seed: (if $seed == "" then null else $seed end),
@@ -135,6 +143,7 @@ docker run \
        -Des.step=$_es_step \
        -Des.bound=$_es_bound \
        ${_seed:+-Dseed=$_seed} \
+       ${_shifts:+-Dshifts=$_shifts} \
        ${_records:+-Drecords=true -Drecords.digits=$_record_digits} \
        ${_skip_tukey:+-Dtukey=false} \
        -cp $jar org.irlab.ecir25.experiment.Main \
