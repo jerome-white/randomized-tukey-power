@@ -2,7 +2,7 @@
 
 ```bash
 ./run.sh -r RUNS -q QRELS [-n S] [-m METRICS] [-y SYSTEMS] [-t TOPICS]
-         [-e STEP] [-b BOUND] [-s SEED] [-R] [-T]
+         [-e STEP] [-b BOUND] [-s SEED] [-S M=SHIFTS ...] [-R] [-T]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -26,6 +26,15 @@ and the steps from the start.
   size, run, effect step and number, so a seeded run gives the same
   output whatever the number of threads. Without it the
   simulations are unseeded, as in the authors' code.
+- SHIFTS (`-S M=SHIFTS`, one per number of systems M) are the M
+  systems' shift multipliers, comma-separated, for example
+  `-S 3=0,0,1`: a system with multiplier i has the run's curves with
+  weights scaled by 1 + i times the effect step, so equal multipliers
+  give equal systems (issue #59). Without it the authors' equal spacing
+  is used, the consecutive integers around 0; a list whose length is
+  not M stops the run. In the records a system is named by its
+  multiplier, and a multiplier that repeats gets a copy number from its
+  second occurrence on (`0`, `0#2`).
 - `-R` asks for a record of every simulation; see "Records" below.
 - `-T` skips the authors' randomized Tukey HSD: the per-run files hold
   NaN for it, and the records null. Its p-values then come from
@@ -49,7 +58,9 @@ simulation experiment. Each run writes a new folder,
 `results/reduced/YYYYMMDD-HHMMSS`, holding:
 
 - `run.json`: the record of the run: start time (`start`), commit,
-  image, Java version, the grid, the number of CPUs Docker reported
+  image, Java version, the grid (with `shifts`, each number of systems'
+  multipliers given with `-S`, empty without), the number of CPUs Docker
+  reported
   (`cpus`) and, in runs made with several containers, their number
   (`jobs`), the base seed (`seed`, a string, or null when unseeded),
   whether records were asked for (`records`) and their significant
@@ -119,8 +130,9 @@ itself:
 - `metric`, `alpha`, `step`, `run`, `simulation`, `seed`;
 - `topics`: the topic ids, in the order of each system's scores;
 - `scores`: each system's scores, keyed by its shift multiplier `i` (its
-  curves scaled by `1 + i * step`), a key with no meaning beyond naming
-  the system;
+  curves scaled by `1 + i * step`); a multiplier that repeats (`-S`)
+  gets a copy number from its second occurrence on, `0#2`, so the part
+  of a key before `#` is always the multiplier;
 - `pvalues`: the raw p-value of every pair, keyed `"a,b"` by the two
   systems' keys, for the t-test (`ttest`), the Wilcoxon test
   (`wilcoxon`), ANOVA with Tukey (`anova`) and the randomized Tukey HSD
