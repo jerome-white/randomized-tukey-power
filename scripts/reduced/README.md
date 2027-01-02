@@ -118,6 +118,36 @@ fixed here before the runs. A bound of 0.155 runs the steps to 0.15,
 since the authors' loop adds the step repeatedly and overshoots 0.15
 (issue #18).
 
+## The runs for #41
+
+The plan in README section 8, "Error control under mixed nulls", fixes
+four runs (issue #82), one per arrangement of equal and different
+systems, set with `-S` (#59). [mixed-nulls.sh](mixed-nulls.sh) makes
+them, from the top of the repository:
+
+```bash
+./scripts/reduced/mixed-nulls.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -e C -e D -e E -e F
+```
+
+It holds the plan's values: 64 simulations per run, steps 0 to 0.15 by
+0.03 (a bound of 0.155, the sixth step, 0.18, being past it), and for
+each run its `-S` lists, numbers of systems, seed and library seed:
+
+| Run | Arrangement | Systems | Seed | Library seed |
+|---|---|---|---|---|
+| C | an equal pair at the bottom of the spread | 3, 5, 10 | 6 | 7 |
+| D | an equal pair at the top of the spread | 3, 5, 10 | 8 | 9 |
+| E | a block of equal systems at 0 | 5, 10 | 10 | 11 |
+| F | two equal blocks one step apart | 5, 10 | 12 | 13 |
+
+It makes the runs named with `-e`, in the order given; after each, it
+computes the library's p-values with `tukey.jl` (100,000 trials) and
+checks the records with `check.jl`, stops at the first failure, and
+logs the run's start and its folder. The authors' per-run rates in
+these runs count every pair as different at any step above 0, so they
+are not the plan's measures; the check still holds them to the records.
+
 ## Records
 
 With `-R`, the fork writes a record of every simulation (its issue #5;
