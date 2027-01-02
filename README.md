@@ -1155,7 +1155,10 @@ complete power.
 
 ### Error control under mixed nulls
 
-A proposal for issue #41 (#79), for review before any script or run.
+A proposal for issue #41 (#79), for review before any script or run;
+revised after a review that changed what it reports, added the equal
+pair at the top of the spread, kept the shifts within the authors'
+range, and traded steps for simulations.
 
 **The question.** Does the randomized Tukey HSD keep control of the
 family-wise error when some systems are equal and others are not? Its
@@ -1163,46 +1166,64 @@ guarantee is argued for the case where every system is equal (section 3,
 "Why this controls FWER"); strong control asks for it whatever the
 mixture, and the shuffle mixes in the systems that truly differ
 (section 3, "What the argument does not cover"). The paper tested only
-the two pure cases. Section 4, item 6 predicts the direction: the
-differing systems widen the shuffled range, so the test should be
-conservative on the equal pairs rather than lax [reasoned: untested].
-The simulation decides.
+the two pure cases. A simulation can refute strong control but not
+establish it: what it can show is whether a failure is found in the
+arrangements it tries. The same runs answer a second question, the one
+a reader of the paper's recommendation asks: how many false alarms come
+with the extra findings of the Benjamini-Hochberg procedures?
 
 **The data.** The authors' simulation, with the systems' shifts set by
 `-S` (#59): equal multipliers give systems drawn from the same curves,
 so a pair at distance 0 is a true null and every other pair a true
-alternative, at every step above 0. Three arrangements, each a family of
-multiplier lists:
+alternative, at every step above 0. In this model the shift changes a
+system's score variance as well as its mean, and the shuffle pools all
+systems, so where the equal systems sit in the spread may matter: a null
+pair noisier than the pool is where the test would be likeliest to
+exceed its level [reasoned: untested]. Four arrangements, with the
+multipliers centred so that, at step 0.15, they scale the weights by
+0.4 to 1.6, within the authors' grid (1 - 4 x 0.15 to 1 + 5 x 0.15):
 
-- **Pair**: one pair of equal systems, the others one step apart:
-  `0,0,1`; `0,0,1,2,3`; `0,0,1,2,3,4,5,6,7,8`. The null pair sits
-  beside the largest spread the grid allows.
+- **Pair, low**: one pair of equal systems at the bottom of the spread,
+  the others one step apart: `0,0,1`; `-2,-2,-1,0,1`;
+  `-4,-4,-3,-2,-1,0,1,2,3,4`.
+- **Pair, high**: the same, the equal pair at the top: `0,1,1`;
+  `-2,-1,0,1,1`; `-4,-3,-2,-1,0,1,2,3,4,4`.
 - **Block**: about half the systems equal, the rest one step apart:
-  `0,0,0,1,2`; `0,0,0,0,0,1,2,3,4,5`.
+  `-1,-1,-1,0,1`; `-2,-2,-2,-2,-2,-1,0,1,2,3`.
 - **Two blocks**: two groups of equal systems, one step apart:
   `0,0,1,1,1`; `0,0,0,0,0,1,1,1,1,1`. Many null pairs, little spread.
 
-Block and two blocks need at least 5 systems, so they run at 5 and 10
-systems; pair also at 3.
+Block and two blocks need at least 5 systems, so they run at 5 and 10;
+the pairs also at 3. A single system far from the rest is left to #42:
+it tests whether an outlier costs power.
 
 **The measures**, for each procedure, cell size and step, from the
-simulations' adjusted p-values at alpha 0.05 (section 8, "Power at equal
-achieved error and per pair", for how they are read):
+simulations' adjusted p-values at alpha 0.05, each with its Monte Carlo
+error (the standard deviation over simulations over the square root of
+their number):
 
 - **Null FWER**: the share of simulations in which at least one equal
-  pair is rejected. The primary measure.
+  pair is rejected. The primary measure, for every procedure.
 - **Null per-pair error**: the mean share of equal pairs rejected.
 - **FDR**: the mean, over simulations, of the share of rejections that
   are equal pairs (0 where nothing is rejected).
 - **Power over the different pairs**: per-pair, any-pair and complete,
   counting the different pairs only.
+- **The null pairs' p-values**, for the randomized Tukey HSD: the mean
+  share of equal pairs whose p-value is at most 0.05, 0.2 and 0.5.
 
-Each has its Monte Carlo error, the standard deviation over simulations
-over the square root of their number. The authors' own decision is not
-used: their code counts every pair as different at any step above 0.
+The authors' own decision is not used: their code counts every pair as
+different at any step above 0.
+
+**What is reported.** Each procedure's null FWER beside its per-pair
+power over the different pairs, in one table and one figure per
+arrangement and cell size, so that what a procedure gains in power can
+be read against what it costs in false alarms; Wilcoxon with Holm
+against Wilcoxon with Benjamini-Hochberg is drawn out, the two sharing
+their base test.
 
 **The rule.** Each procedure is judged against the guarantee it claims
-(principle 5), at each step from 0.01 to 0.15 in each arrangement and
+(principle 5), at each step from 0.03 to 0.15 in each arrangement and
 cell size:
 
 - the t-test and the Wilcoxon test with Bonferroni or Holm, the
@@ -1210,23 +1231,59 @@ cell size:
   **exceeds** if the null FWER is above 0.05 by more than three Monte
   Carlo errors;
 - with Benjamini-Hochberg or Benjamini-Yekutieli they claim FDR control:
-  a step exceeds if the FDR is above 0.05 by more than three errors;
+  a step exceeds if the FDR is above 0.05 by more than three errors.
+  Their null FWER is reported with the others as a main result, marked
+  as a guarantee they do not claim. Their FDR verdict is close to
+  foregone where few pairs are null (with 1 null pair of 45, the
+  procedure's bound is about 0.05 x 1/45) [reasoned];
 - the unadjusted tests claim nothing and are reported only.
 
 Per procedure, arrangement and cell size, the guarantee **fails** if two
-adjacent steps exceed, **holds** if none does, and is **unclear**
-otherwise; as before, a single step cannot decide it, and the counts of
+adjacent steps exceed, **shows no failure** if none does, and is
+**unclear** otherwise; a single step cannot decide it, and the counts of
 steps exceeding are reported with each verdict. For the randomized Tukey
-HSD, strong control holds in this simulation if it holds in every
-arrangement and cell size, and fails if it fails in any. A procedure
-whose null FWER stays below 0.05 by more than three errors at every
-step is reported as conservative there. Step 0, where every system is
-equal whatever the arrangement, is a check: each procedure's FWER there
-should equal run B's within three errors of their difference.
+HSD the result is stated as: a failure was found (where), or no failure
+was found in these arrangements, with its largest null FWER and that
+value's error. Step 0, where every system is equal whatever the
+arrangement, is a check: each procedure's FWER there should equal run
+B's within three errors of their difference.
+
+**Family size against spread.** A null FWER far below 0.05 does not by
+itself show that the spread between systems widens the shuffle (section
+4, item 6): with 1 null pair of 45, any single-step procedure is far
+below 0.05, because its threshold covers all 45 pairs. The family stays
+the same from step 0 to step 0.15 while only the spread grows, so the
+effect of spread is read from the same null pairs across steps: for the
+randomized Tukey HSD, item 6 is **supported** in an arrangement and cell
+size if the null pairs' share of p-values at most 0.2 is lower at step
+0.15 than at step 0 by more than three errors of the difference, and
+**not supported** otherwise; the shares at 0.05 and 0.5, and the null
+FWER, are reported across steps with it. A procedure is called
+conservative only with this comparison beside it.
 
 Power is reported, not judged: comparing power under mixed nulls at
 equal achieved error would need thresholds calibrated on the mixtures
 themselves, a question of its own.
+
+**A limit.** Equal systems here share the same curves, so the
+differences between them are symmetric around zero, the conditions that
+suit the Wilcoxon test; its error is tested where it is at its best.
+Equal means with differently shaped scores are #81's experiment. Neither
+replaces the other.
+
+**How the outcomes read.**
+
+- The randomized Tukey HSD shows no failure and its null pairs' p-values
+  rise with the spread: item 6 is supported as a cause of its low power,
+  which points to a step-down variant (#43); it does not rescue the
+  test.
+- It shows no failure and the p-values do not move: item 6 loses
+  support; the statistic or the single step is looked at instead.
+- It fails: the main argument for using it weakens, and that is the
+  headline.
+- Benjamini-Hochberg has a high null FWER and Holm does not: Holm on the
+  same base test keeps the family-wise guarantee, and its cost in power
+  is stated; for the Wilcoxon test this waits on #81.
 
 **The runs.** One run per arrangement, on the replication's grid (average
 precision; 10, 30 and 50 topics; all 129 runs), seeded, with records,
@@ -1235,17 +1292,18 @@ from the records (`scripts/records/tukey.jl`):
 
 | Run | Arrangement | Systems | `-s` | Library seed |
 |---|---|---|---|---|
-| C | pair | 3, 5, 10 | 6 | 7 |
-| D | block | 5, 10 | 8 | 9 |
-| E | two blocks | 5, 10 | 10 | 11 |
+| C | pair, low | 3, 5, 10 | 6 | 7 |
+| D | pair, high | 3, 5, 10 | 8 | 9 |
+| E | block | 5, 10 | 10 | 11 |
+| F | two blocks | 5, 10 | 12 | 13 |
 
-Each at `S = 32` simulations per run (`N = 4,128` per cell), over steps
-0 to 0.15 by 0.01. At a null FWER of 0.05 the Monte Carlo error is then
-about 0.0034, so an excess of 0.010 is detected. Run C has 594,432
-simulations, D and E 396,288 each: about 2.4 times run A, whose
-simulations took 2 hours 45 minutes before the library's Tukey [verified:
-its `run.json`], so the three take roughly 7 hours before theirs
-[reasoned].
+Each at `S = 64` simulations per run (`N = 8,256` per cell), at steps 0,
+0.03, 0.06, 0.09, 0.12 and 0.15. At a null FWER of 0.05 the Monte Carlo
+error is then about 0.0024, so an excess of about 0.007 is detected.
+Runs C and D have 445,824 simulations each, E and F 297,216 each,
+1,486,080 in all: about 2.6 times run A, whose simulations took 2 hours
+45 minutes before the library's Tukey [verified: its `run.json`], so the
+four take roughly 7 hours before theirs [reasoned].
 
 ## 9. Open questions
 
