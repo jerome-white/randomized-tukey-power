@@ -1158,7 +1158,8 @@ complete power.
 A proposal for issue #41 (#79), for review before any script or run;
 revised after a review that changed what it reports, added the equal
 pair at the top of the spread, kept the shifts within the authors'
-range, and traded steps for simulations.
+range, and traded steps for simulations; and again after a second review
+that judged the effect of spread only on equal systems at multiplier 0.
 
 **The question.** Does the randomized Tukey HSD keep control of the
 family-wise error when some systems are equal and others are not? Its
@@ -1179,17 +1180,17 @@ alternative, at every step above 0. In this model the shift changes a
 system's score variance as well as its mean, and the shuffle pools all
 systems, so where the equal systems sit in the spread may matter: a null
 pair noisier than the pool is where the test would be likeliest to
-exceed its level [reasoned: untested]. Four arrangements, with the
-multipliers centred so that, at step 0.15, they scale the weights by
-0.4 to 1.6, within the authors' grid (1 - 4 x 0.15 to 1 + 5 x 0.15):
+exceed its level [reasoned: untested]. Four arrangements, whose
+multipliers, at step 0.15, scale the weights by 0.4 to 1.75, the
+authors' own range (1 - 4 x 0.15 to 1 + 5 x 0.15):
 
 - **Pair, low**: one pair of equal systems at the bottom of the spread,
   the others one step apart: `0,0,1`; `-2,-2,-1,0,1`;
   `-4,-4,-3,-2,-1,0,1,2,3,4`.
 - **Pair, high**: the same, the equal pair at the top: `0,1,1`;
   `-2,-1,0,1,1`; `-4,-3,-2,-1,0,1,2,3,4,4`.
-- **Block**: about half the systems equal, the rest one step apart:
-  `-1,-1,-1,0,1`; `-2,-2,-2,-2,-2,-1,0,1,2,3`.
+- **Block**: about half the systems equal, at multiplier 0, the rest
+  one step apart: `0,0,0,1,2`; `0,0,0,0,0,1,2,3,4,5`.
 - **Two blocks**: two groups of equal systems, one step apart:
   `0,0,1,1,1`; `0,0,0,0,0,1,1,1,1,1`. Many null pairs, little spread.
 
@@ -1251,15 +1252,28 @@ B's within three errors of their difference.
 **Family size against spread.** A null FWER far below 0.05 does not by
 itself show that the spread between systems widens the shuffle (section
 4, item 6): with 1 null pair of 45, any single-step procedure is far
-below 0.05, because its threshold covers all 45 pairs. The family stays
-the same from step 0 to step 0.15 while only the spread grows, so the
-effect of spread is read from the same null pairs across steps: for the
-randomized Tukey HSD, item 6 is **supported** in an arrangement and cell
-size if the null pairs' share of p-values at most 0.2 is lower at step
-0.15 than at step 0 by more than three errors of the difference, and
-**not supported** otherwise; the shares at 0.05 and 0.5, and the null
-FWER, are reported across steps with it. A procedure is called
-conservative only with this comparison beside it.
+below 0.05, because its threshold covers all 45 pairs. For null pairs at
+multiplier 0, their own score distribution and the family's size stay
+fixed from step 0 to step 0.15 while the other systems move away; equal
+systems at any other multiplier have their curves rescaled with the
+step, so their own variance changes too. Item 6 is therefore judged
+only on the null pairs at multiplier 0: `0,0,1` (run C, 3 systems), the
+block (run E) and the zero group of two blocks (run F); at 10 systems,
+runs E and F put the same five equal systems beside a spread of 5 steps
+or of 1. For the randomized Tukey HSD, item 6 is **supported** in a cell
+size if those null pairs' share of p-values at most 0.2 is lower at step
+0.15 than at step 0 by more than three errors of the difference; **too
+few to judge** if step 0 has 9 or fewer such p-values, too few for even
+a fall to none to exceed three errors; and **not supported** otherwise.
+The counts, the shares at 0.05 and 0.5 and the null FWER are reported
+across steps with it, and the other null pairs' are reported without a
+verdict on item 6. A procedure is called conservative only with this
+comparison beside it. The other systems change in variance as well as
+in mean as they move, and both widen the shuffled range, so a verdict is
+about the other systems moving away, not about their mean differences
+alone; the recorded scores allow the two to be separated later (for
+example by centring each system's scores before the shuffle), with no
+new simulation.
 
 Power is reported, not judged: comparing power under mixed nulls at
 equal achieved error would need thresholds calibrated on the mixtures
