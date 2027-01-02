@@ -118,6 +118,47 @@ fixed here before the runs. A bound of 0.155 runs the steps to 0.15,
 since the authors' loop adds the step repeatedly and overshoots 0.15
 (issue #18).
 
+## The runs for #41
+
+The plan in README section 8, "Error control under mixed nulls", fixes
+four runs (issue #82), one per arrangement of equal and different
+systems, set with `-S` (#59), at 64 simulations per run and steps 0 to
+0.15 by 0.03, each followed, as for runs A and B, by the library's
+p-values and the check of its records:
+
+```bash
+# Run C: an equal pair at the bottom of the spread.
+./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -n 64 -e 0.03 -b 0.155 -s 6 -R -T \
+    -S 0,0,1 -S -2,-2,-1,0,1 -S -4,-4,-3,-2,-1,0,1,2,3,4
+# Run D: an equal pair at the top of the spread.
+./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -n 64 -e 0.03 -b 0.155 -s 8 -R -T \
+    -S 0,1,1 -S -2,-1,0,1,1 -S -4,-3,-2,-1,0,1,2,3,4,4
+# Run E: a block of equal systems at 0, 5 and 10 systems only.
+./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -n 64 -y 5,10 -e 0.03 -b 0.155 -s 10 -R -T \
+    -S 0,0,0,1,2 -S 0,0,0,0,0,1,2,3,4,5
+# Run F: two equal blocks one step apart, 5 and 10 systems only.
+./scripts/reduced/run.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -n 64 -y 5,10 -e 0.03 -b 0.155 -s 12 -R -T \
+    -S 0,0,1,1,1 -S 0,0,0,0,0,1,1,1,1,1
+```
+
+then, for each run's folder RUN,
+
+```bash
+julia --project=. --threads=auto scripts/records/tukey.jl \
+    --run RUN --trials 100000 --seed SEED
+julia --project=. scripts/records/check.jl --run RUN
+```
+
+with SEED 7 for run C, 9 for D, 11 for E and 13 for F. A bound of
+0.155 runs the steps to 0.15, the sixth step, 0.18, being past it.
+The authors' per-run rates in these runs count every pair as different
+at any step above 0, so they are not the measures of the plan; the
+check still holds them to the records.
+
 ## Records
 
 With `-R`, the fork writes a record of every simulation (its issue #5;
