@@ -77,9 +77,14 @@ struct Simulations
     authors::Dict{String,Vector{Union{Int,Nothing}}}
 end
 
-"""The distance between a pair's systems, from its key "a,b"."""
+"""A system's shift multiplier, from its name in the records: the name
+itself, or the part before "#" for a repeated multiplier ("0#2")."""
+multiplier(name::AbstractString) = parse(Float64, first(split(name, '#')))
+
+"""The distance between a pair's systems, from its key "a,b": the
+difference of their multipliers, 0 for two equal systems."""
 function distance(pair::AbstractString)
-    (a, b) = parse.(Float64, split(pair, ','))
+    (a, b) = multiplier.(split(pair, ','))
 
     return round(Int, abs(b - a))
 end
