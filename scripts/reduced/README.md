@@ -2,7 +2,7 @@
 
 ```bash
 ./run.sh -r RUNS -q QRELS [-n S] [-m METRICS] [-y SYSTEMS] [-t TOPICS]
-         [-e STEP] [-b BOUND] [-s SEED] [-S M=SHIFTS ...] [-R] [-T]
+         [-e STEP] [-b BOUND] [-s SEED] [-S SHIFTS ...] [-R] [-T]
 ```
 
 Runs the authors' simulation experiment at a reduced scale (issue #18):
@@ -26,13 +26,16 @@ and the steps from the start.
   size, run, effect step and number, so a seeded run gives the same
   output whatever the number of threads. Without it the
   simulations are unseeded, as in the authors' code.
-- SHIFTS (`-S M=SHIFTS`, one per number of systems M) are the M
-  systems' shift multipliers, comma-separated, for example
-  `-S 3=0,0,1`: a system with multiplier i has the run's curves with
-  weights scaled by 1 + i times the effect step, so equal multipliers
-  give equal systems (issue #59). Without it the authors' equal spacing
-  is used, the consecutive integers around 0; a list whose length is
-  not M stops the run. In the records a system is named by its
+- SHIFTS (`-S`, once per number of systems) are shift multipliers,
+  comma-separated, for the number of systems that is their length: for
+  example `-S 0,0,1 -S -2,-1,0,0,1` for 3 and 5 systems. A system with
+  multiplier i has the run's curves with weights scaled by 1 + i times
+  the effect step, so equal multipliers give equal systems (issue #59).
+  A number of systems without a list keeps the authors' equal spacing,
+  the consecutive integers around 0; two lists of one length, or a list
+  for a number the grid does not run, stop the run. The fork takes the
+  lists as one property, `-Dshifts=0,0,1;-2,-1,0,0,1`, since Java keeps
+  one value per property name. In the records a system is named by its
   multiplier, and a multiplier that repeats gets a copy number from its
   second occurrence on (`0`, `0#2`).
 - `-R` asks for a record of every simulation; see "Records" below.
@@ -58,9 +61,8 @@ simulation experiment. Each run writes a new folder,
 `results/reduced/YYYYMMDD-HHMMSS`, holding:
 
 - `run.json`: the record of the run: start time (`start`), commit,
-  image, Java version, the grid (with `shifts`, each number of systems'
-  multipliers given with `-S`, empty without), the number of CPUs Docker
-  reported
+  image, Java version, the grid (with `shifts`, the lists given with
+  `-S`, empty without), the number of CPUs Docker reported
   (`cpus`) and, in runs made with several containers, their number
   (`jobs`), the base seed (`seed`, a string, or null when unseeded),
   whether records were asked for (`records`) and their significant
