@@ -126,7 +126,8 @@ systems, set with `-S` (#59). [mixed-nulls.sh](mixed-nulls.sh) makes
 them, from the top of the repository:
 
 ```bash
-./scripts/reduced/mixed-nulls.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc
+./scripts/reduced/mixed-nulls.sh -r tmp/data -q tmp/qrels/qrels.trec8.adhoc \
+    -e C -e D -e E -e F
 ```
 
 It holds the plan's values: 64 simulations per run, steps 0 to 0.15 by
@@ -140,13 +141,12 @@ each run its `-S` lists, numbers of systems, seed and library seed:
 | E | a block of equal systems at 0 | 5, 10 | 10 | 11 |
 | F | two equal blocks one step apart | 5, 10 | 12 | 13 |
 
-It makes C, D, E and F in that order, or those named after the options
-(`... C D`); after each, it computes the library's p-values with
-`tukey.jl` (100,000 trials) and checks the records with `check.jl`,
-stops at the first failure, and prints the run's folder. The authors'
-per-run rates in these runs count every pair as different at any step
-above 0, so they are not the plan's measures; the check still holds
-them to the records.
+It makes the runs named with `-e`, in the order given; after each, it
+computes the library's p-values with `tukey.jl` (100,000 trials) and
+checks the records with `check.jl`, stops at the first failure, and
+logs the run's start and its folder. The authors' per-run rates in
+these runs count every pair as different at any step above 0, so they
+are not the plan's measures; the check still holds them to the records.
 
 ## Records
 
